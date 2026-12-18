@@ -2,7 +2,9 @@
 
 namespace App\Actions\Refresh;
 
+use App\Enums\ContextKey;
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Enums\RefreshOutcome;
 use App\Exceptions\UpstreamException;
 use App\Models\Profile;
@@ -10,6 +12,7 @@ use App\Models\ProfileRefreshAttempt;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Psr\Log\LogLevel;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -33,12 +36,12 @@ class RefreshProfileAction
             'account_id' => $profile->account_id,
             'job_uuid' => $jobUuid,
             'job_attempt' => $jobAttempt,
-            'workload_run' => Context::get('workload_run'),
+            'workload_run' => Context::get(ContextKey::WorkloadRun->value),
             'started_at' => now(),
         ]);
         $profile->update(['last_attempted_at' => now()]);
-        Context::add('attempt_id', $attempt->id);
-        Log::channel(LogChannel::Refresh->value)->info('refresh.attempt.started');
+        Context::add(ContextKey::AttemptId->value, $attempt->id);
+        Log::channel(LogChannel::Refresh->value)->info(LogEvent::AttemptStarted->value);
 
         $source = $this->container->make($profile->account->driver->sourceClass());
         $startedAt = hrtime(true);
@@ -75,13 +78,13 @@ class RefreshProfileAction
             'http_status' => $httpStatus,
             'revision' => $revision,
             'duration_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
-            'error' => $error === null ? null : mb_strimwidth($error, 0, 490, '…'),
+            'error' => $error === null ? null : Str::limit($error, ProfileRefreshAttempt::ERROR_MAX_LENGTH - 1, '…'),
             'finished_at' => now(),
         ]);
 
         $level = $outcome->isSuccessfulRefresh() || $outcome === RefreshOutcome::Stale ? LogLevel::INFO : LogLevel::WARNING;
 
-        Log::channel(LogChannel::Refresh->value)->log($level, 'refresh.attempt.finished', [
+        Log::channel(LogChannel::Refresh->value)->log($level, LogEvent::AttemptFinished->value, [
             'outcome' => $outcome->value,
             'http_status' => $httpStatus,
             'revision' => $revision,

@@ -13,13 +13,14 @@ class ProfileController extends Controller
     public function index(IndexProfileRequest $request, DashboardViewModel $dashboard): View
     {
         $accounts = $dashboard->accounts();
+        $search = $request->search();
 
         return view('profiles.index', [
             'accounts' => $accounts,
             'scenarios' => $dashboard->scenarios($accounts),
             'queueSizes' => $dashboard->queueSizes(),
-            'profiles' => $dashboard->profiles($request->search()),
-            'search' => $request->search(),
+            'profiles' => $dashboard->profiles($search),
+            'search' => $search,
             'windowMinutes' => RefreshMetrics::WINDOW_MINUTES,
         ]);
     }
@@ -28,7 +29,7 @@ class ProfileController extends Controller
     {
         return view('profiles.show', [
             'profile' => $profile->load('account'),
-            'attempts' => $profile->refreshAttempts()->latest('id')->limit(20)->get(),
+            'attempts' => $profile->refreshAttempts()->latest('id')->limit(Profile::ATTEMPTS_SHOWN)->get(),
         ]);
     }
 }

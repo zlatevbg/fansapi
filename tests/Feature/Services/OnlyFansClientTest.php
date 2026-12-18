@@ -74,3 +74,18 @@ it('rejects a profile without favoritedCount', function () {
     expect(fn () => app(OnlyFansClient::class)->fetch($this->profile))
         ->toThrow(fn (UpstreamException $exception) => expect($exception->outcome)->toBe(RefreshOutcome::InvalidResponse));
 });
+
+it('does not cache malformed signing rules, so the next attempt loads them again', function () {
+    Http::fake([
+        $this->rulesUrl => Http::sequence([
+            Http::response(['message' => 'rate limited']),
+            Http::response(responseFixture('onlyfans/dynamic-rules')),
+        ]),
+        'onlyfans.com/*' => Http::response(responseFixture('onlyfans/madison420ivy')),
+    ]);
+    $client = app(OnlyFansClient::class);
+
+    expect(fn () => $client->fetch($this->profile))
+        ->toThrow(fn (UpstreamException $exception) => expect($exception->outcome)->toBe(RefreshOutcome::SignatureRejected));
+    expect($client->fetch($this->profile)->likes)->toBe(617_367);
+});

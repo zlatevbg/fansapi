@@ -99,13 +99,30 @@ class OnlyFansClient implements ProfileSource
     {
         return $this->cache->remember(self::RULES_CACHE_KEY, self::RULES_CACHE_SECONDS, function (): array {
             try {
-                return Http::timeout(config('fansapi.refresh.http_timeout'))->get(config('services.onlyfans.rules_url'))->throw()->json();
+                $rules = Http::timeout(config('fansapi.refresh.http_timeout'))->get(config('services.onlyfans.rules_url'))->throw()->json();
             } catch (ConnectionException $exception) {
                 throw UpstreamException::connection($exception);
             } catch (RequestException $exception) {
                 throw new UpstreamException(RefreshOutcome::ServerError, 'Could not load the signing rules: HTTP '.$exception->response->status());
             }
+
+            // Thrown inside remember(), so a broken rules file is never cached and the next attempt fetches again.
+            if (! $this->hasSigningRules($rules)) {
+                throw new UpstreamException(RefreshOutcome::SignatureRejected, 'The signing rules are malformed');
+            }
+
+            return $rules;
         });
+    }
+
+    private function hasSigningRules(mixed $rules): bool
+    {
+        return is_array($rules)
+            && is_string($rules['static_param'] ?? null)
+            && is_array($rules['checksum_indexes'] ?? null)
+            && is_int($rules['checksum_constant'] ?? null)
+            && (is_string($rules['app_token'] ?? null) || is_string($rules['app-token'] ?? null))
+            && (is_string($rules['format'] ?? null) || (isset($rules['prefix'], $rules['suffix'])));
     }
 
     /**

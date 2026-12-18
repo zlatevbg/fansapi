@@ -29,11 +29,13 @@ class ApplyProfileSnapshotAction
             };
 
             $changes = match ($outcome) {
-                RefreshOutcome::Succeeded => [
+                // A display field the response left out keeps its last known value.
+                RefreshOutcome::Succeeded => array_filter([
                     'upstream_id' => $snapshot->upstreamId,
                     'name' => $snapshot->name,
                     'avatar_url' => $snapshot->avatarUrl,
                     'about' => $snapshot->about,
+                ], fn (?string $value) => $value !== null) + [
                     'likes' => $snapshot->likes,
                     'revision' => $snapshot->revision,
                     'raw' => $snapshot->raw,
@@ -48,11 +50,7 @@ class ApplyProfileSnapshotAction
             // store newer data, but scheduling belongs to the current owner.
             if ($profile->claim_token === $claimToken) {
                 $likes = $changes['likes'] ?? $profile->likes ?? 0;
-                $changes += [
-                    'next_refresh_at' => now()->addHours(RefreshTier::fromLikes($likes)->intervalHours()),
-                    'claim_token' => null,
-                    'queued_at' => null,
-                ];
+                $changes += Profile::releaseColumns(now()->addHours(RefreshTier::fromLikes($likes)->intervalHours()));
             }
 
             $profile->update($changes);

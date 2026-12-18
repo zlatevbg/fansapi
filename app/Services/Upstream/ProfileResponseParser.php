@@ -11,6 +11,13 @@ use App\Exceptions\UpstreamException;
  */
 class ProfileResponseParser
 {
+    /** Column widths of the optional display fields (characters; `about` is TEXT, 64 KB at 4 bytes a character). */
+    private const int MAX_STRING_LENGTH = 255;
+
+    private const int MAX_URL_LENGTH = 2048;
+
+    private const int MAX_TEXT_LENGTH = 16_383;
+
     /**
      * The fake upstream format, old or new:
      *   old: { likes, revision, username?, ... }
@@ -67,10 +74,10 @@ class ProfileResponseParser
             username: $username,
             likes: $likes,
             revision: $revision,
-            upstreamId: isset($profile['id']) && is_scalar($profile['id']) ? (string) $profile['id'] : null,
-            name: $this->stringOrNull($profile['name'] ?? null),
-            avatarUrl: $this->stringOrNull($profile['avatar'] ?? null),
-            about: $this->stringOrNull($profile['about'] ?? null),
+            upstreamId: $this->stringOrNull(is_int($profile['id'] ?? null) ? (string) $profile['id'] : ($profile['id'] ?? null), self::MAX_STRING_LENGTH),
+            name: $this->stringOrNull($profile['name'] ?? null, self::MAX_STRING_LENGTH),
+            avatarUrl: $this->stringOrNull($profile['avatar'] ?? null, self::MAX_URL_LENGTH),
+            about: $this->stringOrNull($profile['about'] ?? null, self::MAX_TEXT_LENGTH),
             raw: $body,
         );
     }
@@ -89,9 +96,13 @@ class ProfileResponseParser
         return $revision;
     }
 
-    private function stringOrNull(mixed $value): ?string
+    /**
+     * A display field that isn't a string or doesn't fit its column is treated as absent, so it
+     * can't fail the write of valid likes; the profile keeps its last known value.
+     */
+    private function stringOrNull(mixed $value, int $maxLength): ?string
     {
-        return is_string($value) ? $value : null;
+        return is_string($value) && mb_strlen($value) <= $maxLength ? $value : null;
     }
 
     private function describe(mixed $value): string

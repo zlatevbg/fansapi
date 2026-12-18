@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Enums\RefreshOutcome;
 use App\Models\Account;
 use App\Models\Profile;
@@ -24,6 +25,8 @@ class AccountCooldowns
     private const string KEY_PREFIX = 'refresh:cooldown:account:';
 
     private const string OUTAGE_KEY_PREFIX = 'refresh:outage:account:';
+
+    private const string DRAIN_CACHE_KEY_PREFIX = 'refresh:drain:account:';
 
     private const int BACKLOG_CACHE_SECONDS = 5;
 
@@ -58,7 +61,7 @@ class AccountCooldowns
         $changed = Redis::eval(self::EXTEND_SCRIPT, 1, $this->key($accountId), $reason->value, max(1, $seconds) * 1000);
 
         if ($changed === 1) {
-            Log::channel(LogChannel::Refresh->value)->warning('refresh.account.cooldown', [
+            Log::channel(LogChannel::Refresh->value)->warning(LogEvent::AccountCooldown->value, [
                 'account_id' => $accountId,
                 'reason' => $reason->value,
                 'seconds' => $seconds,
@@ -140,7 +143,7 @@ class AccountCooldowns
     public function spread(Account $account): int
     {
         [$backlog, $averageSeconds] = $this->cache->remember(
-            "refresh:drain:account:{$account->id}",
+            self::DRAIN_CACHE_KEY_PREFIX.$account->id,
             self::BACKLOG_CACHE_SECONDS,
             fn () => [
                 Profile::where('account_id', $account->id)->whereNotNull('claim_token')->count(),

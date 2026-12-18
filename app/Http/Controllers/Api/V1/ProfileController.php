@@ -10,16 +10,12 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ProfileController extends Controller
 {
-    private const int PER_PAGE = 50;
-
-    private const int ATTEMPTS_SHOWN = 20;
-
     public function index(IndexProfileRequest $request): AnonymousResourceCollection
     {
         $profiles = Profile::search($request->search())
             ->query(fn ($query) => $query->with('account'))
             ->orderBy('username')
-            ->paginate(self::PER_PAGE)
+            ->paginate(Profile::PER_PAGE)
             ->withQueryString();
 
         return ProfileResource::collection($profiles);
@@ -29,7 +25,7 @@ class ProfileController extends Controller
     {
         return new ProfileResource($profile->load([
             'account',
-            'refreshAttempts' => fn ($query) => $query->latest('id')->limit(self::ATTEMPTS_SHOWN),
+            'refreshAttempts' => fn ($query) => $query->latest('id')->limit(Profile::ATTEMPTS_SHOWN),
         ]));
     }
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Actions\Refresh\RequestProfileRefreshAction;
 use App\DTO\FakeUpstreamScenario;
+use App\Enums\ContextKey;
 use App\Enums\FakeUpstreamFormat;
 use App\Enums\QueueName;
 use App\Jobs\FetchProfileJob;
@@ -94,7 +95,7 @@ class WorkloadRunCommand extends Command
         }
 
         $run = ($legacy ? 'legacy-' : 'fixed-').now()->format('Ymd-His');
-        Context::add('workload_run', $run);
+        Context::add(ContextKey::WorkloadRun->value, $run);
         $profiles = $this->resetState($accounts);
         $this->setScenarios($accounts);
 
@@ -117,7 +118,7 @@ class WorkloadRunCommand extends Command
             return false;
         }
 
-        $queued = collect(QueueName::cases())->sum(fn (QueueName $queue) => Queue::connection('redis')->size($queue->value));
+        $queued = collect(QueueName::cases())->sum(fn (QueueName $queue) => Queue::size($queue->value));
 
         if ($queued > 0) {
             $this->error("{$queued} jobs are still queued: wait for them to finish first.");
@@ -257,7 +258,7 @@ class WorkloadRunCommand extends Command
                 }
             }
 
-            $queued = collect(QueueName::cases())->sum(fn (QueueName $queue) => Queue::connection('redis')->size($queue->value));
+            $queued = collect(QueueName::cases())->sum(fn (QueueName $queue) => Queue::size($queue->value));
             $claimed = $current->whereNotNull('claim_token')->count();
 
             if (count($completedAfter) === $current->count() && $queued === 0 && $claimed === 0) {
@@ -289,6 +290,10 @@ class WorkloadRunCommand extends Command
     {
         $incident = $profiles->firstWhere('username', self::INCIDENT_USERNAME)->fresh();
         $requestsBefore = array_sum($this->upstream->requestCounts($alpha->credentials['token']));
+
+        // A cooldown left over from the run would make the gate release the sync job unrun,
+        // and the replay would "pass" without testing anything.
+        $this->cooldowns->reset($alpha->id);
 
         if ($legacy) {
             dispatch_sync(new LegacyRefreshProfileJob($incident->id));

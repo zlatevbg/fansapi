@@ -15,8 +15,6 @@ use Illuminate\Support\Facades\Queue;
 
 class DashboardViewModel
 {
-    private const int PROFILES_PER_PAGE = 50;
-
     public function __construct(
         private readonly RefreshMetrics $metrics,
         private readonly FakeUpstream $fakeUpstream,
@@ -54,7 +52,7 @@ class DashboardViewModel
     public function queueSizes(): array
     {
         return collect(QueueName::cases())
-            ->mapWithKeys(fn (QueueName $queue) => [$queue->value => Queue::connection('redis')->size($queue->value)])
+            ->mapWithKeys(fn (QueueName $queue) => [$queue->value => Queue::size($queue->value)])
             ->all();
     }
 
@@ -66,7 +64,7 @@ class DashboardViewModel
         return Profile::search($search)
             ->query(fn ($query) => $query->with('account'))
             ->orderBy('username')
-            ->paginate(self::PROFILES_PER_PAGE)
+            ->paginate(Profile::PER_PAGE)
             ->withQueryString();
     }
 }

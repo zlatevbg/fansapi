@@ -4,6 +4,7 @@ namespace App\Jobs\Middleware;
 
 use App\Actions\Refresh\ReleaseProfileClaimAction;
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Enums\RefreshOutcome;
 use App\Jobs\FetchProfileJob;
 use App\Models\Profile;
@@ -39,7 +40,7 @@ class EnforceRetryWindow
 
         // Only waited, or only rate limited: that says nothing about the profile. Not a failure.
         if ($lastOutcome === null || $lastOutcome === RefreshOutcome::RateLimited) {
-            Log::channel(LogChannel::Refresh->value)->warning('refresh.job.expired', ['last_outcome' => $lastOutcome?->value]);
+            Log::channel(LogChannel::Refresh->value)->warning(LogEvent::JobExpired->value, ['last_outcome' => $lastOutcome?->value]);
             $this->releaseClaim->execute($job->profileId, $job->claimToken);
             $job->delete();
 

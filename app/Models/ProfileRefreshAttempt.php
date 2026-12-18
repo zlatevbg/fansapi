@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[WithoutTimestamps]
 class ProfileRefreshAttempt extends Model
 {
+    /** Width of the `error` column, and of `profiles.last_failure_message`. */
+    public const int ERROR_MAX_LENGTH = 500;
+
     /**
      * @return BelongsTo<Profile, $this>
      */

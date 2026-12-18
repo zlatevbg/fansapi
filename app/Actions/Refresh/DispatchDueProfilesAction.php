@@ -3,6 +3,7 @@
 namespace App\Actions\Refresh;
 
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Jobs\FetchProfileJob;
 use App\Models\Account;
 use App\Models\Profile;
@@ -53,7 +54,7 @@ class DispatchDueProfilesAction
             FetchProfileJob::dispatch($profile->id, $profile->account_id, $profile->claim_token);
         }
 
-        Log::channel(LogChannel::Refresh->value)->info('refresh.dispatch.due', [
+        Log::channel(LogChannel::Refresh->value)->info(LogEvent::DispatchDue->value, [
             'dispatched' => $claimed->count(),
             'paused_account_ids' => $pausedAccountIds,
         ]);

@@ -3,6 +3,7 @@
 namespace App\Jobs\Middleware;
 
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Jobs\FetchProfileJob;
 use App\Models\Account;
 use App\Services\AccountCooldowns;
@@ -30,6 +31,8 @@ class AccountGate
 
     private const int SLOT_POLL_MS = 50;
 
+    private const string FUNNEL_KEY_PREFIX = 'refresh:funnel:account:';
+
     private const string DEFER_COOLDOWN = 'cooldown';
 
     private const string DEFER_CONCURRENCY = 'concurrency';
@@ -42,6 +45,7 @@ class AccountGate
 
         $account = Account::find($job->accountId);
 
+        // Deleted account: its profiles went with it (cascade), so handle() ends the job as superseded.
         if ($account === null) {
             $next($job);
 
@@ -54,7 +58,7 @@ class AccountGate
             return;
         }
 
-        Redis::funnel("refresh:funnel:account:{$account->id}")
+        Redis::funnel(self::FUNNEL_KEY_PREFIX.$account->id)
             ->limit($account->max_concurrency)
             ->releaseAfter(FetchProfileJob::TIMEOUT + self::SLOT_TTL_MARGIN)
             ->block(self::SLOT_WAIT_SECONDS)
@@ -67,7 +71,7 @@ class AccountGate
 
     private function defer(FetchProfileJob $job, int $delay, string $reason): void
     {
-        Log::channel(LogChannel::Refresh->value)->info('refresh.job.deferred', ['reason' => $reason, 'delay' => $delay]);
+        Log::channel(LogChannel::Refresh->value)->info(LogEvent::JobDeferred->value, ['reason' => $reason, 'delay' => $delay]);
 
         $job->release($delay);
     }

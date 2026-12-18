@@ -35,6 +35,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('profiles', function (Blueprint $table) {
+            // MySQL dropped the foreign key's own account_id index when the composite one covered it;
+            // the key needs an index of its own before the composite one can go.
+            $table->index('account_id');
             $table->dropIndex(['account_id', 'next_refresh_at']);
             $table->dropIndex(['next_refresh_at']);
             $table->dropUnique(['claim_token']);

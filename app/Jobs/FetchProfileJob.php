@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Actions\Refresh\MarkProfileRefreshFailedAction;
 use App\Actions\Refresh\RefreshProfileAction;
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Enums\QueueName;
 use App\Enums\RefreshOutcome;
 use App\Exceptions\UpstreamException;
@@ -92,7 +93,7 @@ class FetchProfileJob implements ShouldQueue
         $profile = Profile::with('account')->find($this->profileId);
 
         if ($profile?->claim_token !== $this->claimToken) {
-            Log::channel(LogChannel::Refresh->value)->info('refresh.job.superseded', ['stage' => 'start']);
+            Log::channel(LogChannel::Refresh->value)->info(LogEvent::JobSuperseded->value, ['stage' => 'start']);
 
             return;
         }
@@ -118,7 +119,7 @@ class FetchProfileJob implements ShouldQueue
             default => RefreshOutcome::UnexpectedError,
         };
 
-        Log::channel(LogChannel::Refresh->value)->error('refresh.job.failed', ['reason' => $reason->value, 'error' => $message]);
+        Log::channel(LogChannel::Refresh->value)->error(LogEvent::JobFailed->value, ['reason' => $reason->value, 'error' => $message]);
 
         app(MarkProfileRefreshFailedAction::class)->execute($this->profileId, $this->claimToken, $reason, $message ?? $reason->value);
     }
@@ -160,7 +161,7 @@ class FetchProfileJob implements ShouldQueue
         ), RefreshOutcome::RateLimited);
 
         $delay = $cooldowns->releaseDelay($account);
-        Log::channel(LogChannel::Refresh->value)->info('refresh.job.deferred', ['reason' => RefreshOutcome::RateLimited->value, 'delay' => $delay]);
+        Log::channel(LogChannel::Refresh->value)->info(LogEvent::JobDeferred->value, ['reason' => RefreshOutcome::RateLimited->value, 'delay' => $delay]);
         $this->release($delay);
     }
 

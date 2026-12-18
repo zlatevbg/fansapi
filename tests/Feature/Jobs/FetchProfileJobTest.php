@@ -519,3 +519,28 @@ it('records an unexpected error as the failure reason once the job gives up', fu
 
     expect($this->profile->refresh()->last_failure_reason)->toBe(RefreshOutcome::UnexpectedError);
 });
+
+it('keeps display fields that a valid response leaves out', function () {
+    $this->profile->update(['upstream_id' => '900001', 'name' => 'Incident Creator', 'avatar_url' => 'https://cdn.test/a.jpg', 'about' => 'Bio']);
+    Http::fake(['*' => Http::response(['revision' => 12, 'profile' => ['likes' => 121_500]])]);
+
+    runJob(claimRefresh($this->profile))->assertNotFailed();
+
+    $this->profile->refresh();
+    expect($this->profile->likes)->toBe(121_500)
+        ->and($this->profile->only(['upstream_id', 'name', 'avatar_url', 'about']))
+        ->toBe(['upstream_id' => '900001', 'name' => 'Incident Creator', 'avatar_url' => 'https://cdn.test/a.jpg', 'about' => 'Bio']);
+});
+
+it('stores valid likes when a display field is too long for its column, keeping that field\'s last value', function () {
+    $this->profile->update(['name' => 'Incident Creator']);
+    Http::fake(['*' => Http::response(['revision' => 12, 'profile' => ['likes' => 121_500, 'name' => str_repeat('n', 256), 'avatar' => 'https://cdn.test/'.str_repeat('a', 2048)]])]);
+
+    runJob(claimRefresh($this->profile))->assertNotFailed();
+
+    $this->profile->refresh();
+    expect($this->profile->likes)->toBe(121_500)
+        ->and($this->profile->name)->toBe('Incident Creator')
+        ->and($this->profile->avatar_url)->toBeNull()
+        ->and(lastAttemptOutcome())->toBe(RefreshOutcome::Succeeded);
+});

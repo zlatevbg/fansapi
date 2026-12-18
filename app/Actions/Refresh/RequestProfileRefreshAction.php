@@ -3,6 +3,7 @@
 namespace App\Actions\Refresh;
 
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Jobs\FetchProfileJob;
 use App\Models\Profile;
 use Illuminate\Support\Facades\Log;
@@ -31,7 +32,7 @@ class RequestProfileRefreshAction
 
         FetchProfileJob::dispatch($profile->id, $profile->account_id, $claimToken);
 
-        Log::channel(LogChannel::Refresh->value)->info('refresh.requested', ['account_id' => $profile->account_id, 'profile_id' => $profile->id]);
+        Log::channel(LogChannel::Refresh->value)->info(LogEvent::Requested->value, ['account_id' => $profile->account_id, 'profile_id' => $profile->id]);
 
         return true;
     }

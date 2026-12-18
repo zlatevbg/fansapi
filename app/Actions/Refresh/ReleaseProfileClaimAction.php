@@ -15,6 +15,6 @@ class ReleaseProfileClaimAction
     {
         Profile::whereKey($profileId)
             ->where('claim_token', $claimToken)
-            ->update(['claim_token' => null, 'queued_at' => null, 'next_refresh_at' => now()]);
+            ->update(Profile::releaseColumns(now()));
     }
 }

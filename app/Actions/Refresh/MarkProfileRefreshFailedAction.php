@@ -3,8 +3,10 @@
 namespace App\Actions\Refresh;
 
 use App\Enums\LogChannel;
+use App\Enums\LogEvent;
 use App\Enums\RefreshOutcome;
 use App\Models\Profile;
+use App\Models\ProfileRefreshAttempt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -21,7 +23,7 @@ class MarkProfileRefreshFailedAction
             $profile = Profile::whereKey($profileId)->lockForUpdate()->first();
 
             if ($profile?->claim_token !== $claimToken) {
-                Log::channel(LogChannel::Refresh->value)->info('refresh.job.superseded', ['profile_id' => $profileId, 'stage' => 'failed']);
+                Log::channel(LogChannel::Refresh->value)->info(LogEvent::JobSuperseded->value, ['profile_id' => $profileId, 'stage' => 'failed']);
 
                 return;
             }
@@ -32,14 +34,11 @@ class MarkProfileRefreshFailedAction
                 config('fansapi.refresh.failure_backoff.max'),
             );
 
-            $profile->update([
+            $profile->update(Profile::releaseColumns(now()->addSeconds($backoff)) + [
                 'last_failed_at' => now(),
                 'last_failure_reason' => $reason,
-                'last_failure_message' => Str::limit($message, 490),
+                'last_failure_message' => Str::limit($message, ProfileRefreshAttempt::ERROR_MAX_LENGTH - 1, '…'),
                 'consecutive_failures' => $failures,
-                'next_refresh_at' => now()->addSeconds($backoff),
-                'claim_token' => null,
-                'queued_at' => null,
             ]);
         }, attempts: ApplyProfileSnapshotAction::DEADLOCK_ATTEMPTS);
     }

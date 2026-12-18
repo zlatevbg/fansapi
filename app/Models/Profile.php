@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RefreshOutcome;
+use Carbon\CarbonInterface;
 use Database\Factories\ProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -20,6 +21,12 @@ use Laravel\Scout\Searchable;
 ])]
 class Profile extends Model
 {
+    /** Profiles per page on the dashboard and in the API. */
+    public const int PER_PAGE = 50;
+
+    /** Latest refresh attempts shown for one profile. */
+    public const int ATTEMPTS_SHOWN = 20;
+
     /** @use HasFactory<ProfileFactory> */
     use HasFactory, Searchable;
 
@@ -66,6 +73,16 @@ class Profile extends Model
             'queued_at' => now(),
             'next_refresh_at' => now()->addSeconds(config('fansapi.refresh.claim_ttl')),
         ];
+    }
+
+    /**
+     * Columns that end a claim and set when the profile is due next.
+     *
+     * @return array<string, mixed>
+     */
+    public static function releaseColumns(CarbonInterface $nextRefreshAt): array
+    {
+        return ['claim_token' => null, 'queued_at' => null, 'next_refresh_at' => $nextRefreshAt];
     }
 
     /**
