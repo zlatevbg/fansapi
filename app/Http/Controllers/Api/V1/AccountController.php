@@ -9,11 +9,9 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class AccountController extends Controller
 {
-    private const int METRICS_WINDOW_MINUTES = 15;
-
     public function index(RefreshMetrics $metrics): AnonymousResourceCollection
     {
-        return AccountMetricsResource::collection($metrics->forAccounts(now()->subMinutes(self::METRICS_WINDOW_MINUTES)))
-            ->additional(['meta' => ['window_minutes' => self::METRICS_WINDOW_MINUTES]]);
+        return AccountMetricsResource::collection($metrics->forAccounts(now()->subMinutes(RefreshMetrics::WINDOW_MINUTES)))
+            ->additional(['meta' => ['window_minutes' => RefreshMetrics::WINDOW_MINUTES]]);
     }
 }

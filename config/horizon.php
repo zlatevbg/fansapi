@@ -200,7 +200,9 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => [QueueName::Refresh->value, QueueName::Default->value],
+            // default first: it only holds RefreshProfileJob payloads queued by the old code, each of which
+            // just claims the profile and queues a FetchProfileJob, so it must not starve behind a refresh backlog.
+            'queue' => [QueueName::Default->value, QueueName::Refresh->value],
             // ponytail: one queue and a fixed pool, so contention between accounts is reproducible.
             // Isolation comes from the per-account gate (AccountGate), not from separate queues.
             'balance' => false,

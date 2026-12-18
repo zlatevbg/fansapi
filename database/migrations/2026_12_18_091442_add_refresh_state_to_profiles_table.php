@@ -27,7 +27,6 @@ return new class extends Migration
             $table->string('last_failure_message', 500)->nullable()->after('last_failure_reason');
             $table->unsignedSmallInteger('consecutive_failures')->default(0)->after('last_failure_message');
 
-            $table->index(['queued_at', 'next_refresh_at']);
             $table->index(['account_id', 'next_refresh_at']);
             $table->index('next_refresh_at');
         });
@@ -36,7 +35,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('profiles', function (Blueprint $table) {
-            $table->dropIndex(['queued_at', 'next_refresh_at']);
             $table->dropIndex(['account_id', 'next_refresh_at']);
             $table->dropIndex(['next_refresh_at']);
             $table->dropUnique(['claim_token']);

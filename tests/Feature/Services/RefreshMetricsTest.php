@@ -73,22 +73,24 @@ it('reports no ratio when nothing succeeded', function () {
     expect(app(RefreshMetrics::class)->forAccounts(now()->subHour())->first()->attemptsPerSuccess())->toBeNull();
 });
 
-it('measures the oldest wait from when a refresh was requested or became due, whichever came first', function () {
-    // Queued 2 minutes ago, before it was due: waiting since it was queued.
-    Profile::factory()->for($this->account)->create(['claim_token' => 'a', 'queued_at' => now()->subMinutes(2), 'next_refresh_at' => now()->addDay()]);
+it('measures the oldest wait from when a refresh was queued, or became due if not queued yet', function () {
+    // Queued 2 minutes ago: claimed rows carry the claim expiry in next_refresh_at.
+    $this->travel(-2)->minutes();
+    Profile::factory()->for($this->account)->claimed()->create();
+    $this->travelBack();
+    $this->freezeSecond();
     // Due 10 minutes ago, held back while the account is paused, never queued.
     Profile::factory()->for($this->account)->create(['next_refresh_at' => now()->subMinutes(10)]);
-    // Became due 30 minutes ago, queued 1 minute ago: waiting since it became due.
-    Profile::factory()->for($this->account)->create(['claim_token' => 'b', 'queued_at' => now()->subMinute(), 'next_refresh_at' => now()->subMinutes(30)]);
 
     $metrics = app(RefreshMetrics::class)->forAccounts(now()->subHour())->first();
 
-    expect($metrics->oldestWaitingSeconds)->toBe(30 * 60)
-        ->and($metrics->pendingRefreshes)->toBe(2);
+    expect($metrics->oldestWaitingSeconds)->toBe(10 * 60)
+        ->and($metrics->pendingRefreshes)->toBe(1);
 });
 
-it('measures a refresh queued before it was due from when it was queued', function () {
-    $this->profile->update(['claim_token' => 'a', 'queued_at' => now()->subMinutes(2)]);
+it('measures a queued refresh from when it was queued', function () {
+    $this->profile->update(Profile::claimColumns('a'));
+    $this->travel(2)->minutes();
 
     expect(app(RefreshMetrics::class)->forAccounts(now()->subHour())->first()->oldestWaitingSeconds)->toBe(2 * 60);
 });

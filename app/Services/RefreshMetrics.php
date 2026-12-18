@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\DB;
  */
 class RefreshMetrics
 {
+    /** The window the dashboard and the API report on. */
+    public const int WINDOW_MINUTES = 15;
+
     public function __construct(private readonly AccountCooldowns $cooldowns) {}
 
     /**
@@ -32,15 +35,15 @@ class RefreshMetrics
             ->get(['account_id', 'outcome', DB::raw('COUNT(*) AS `attempts`')])
             ->groupBy('account_id');
 
-        // A waiting refresh is either queued (claimed) or due; it has waited since it was requested
-        // or since it became due, whichever came first.
+        // A waiting refresh is either queued (claimed, waiting since queued_at) or due but not yet
+        // queued (waiting since next_refresh_at; claiming moves next_refresh_at to the claim expiry).
         $waiting = Profile::query()
             ->where(fn ($query) => $query->whereNotNull('claim_token')->orWhere('next_refresh_at', '<=', now()))
             ->groupBy('account_id')
             ->get([
                 'account_id',
                 DB::raw('SUM(`claim_token` IS NOT NULL) AS `pending`'),
-                DB::raw('MIN(LEAST(COALESCE(`queued_at`, `next_refresh_at`), `next_refresh_at`)) AS `waiting_since`'),
+                DB::raw('MIN(COALESCE(`queued_at`, `next_refresh_at`)) AS `waiting_since`'),
             ])
             ->keyBy('account_id');
 

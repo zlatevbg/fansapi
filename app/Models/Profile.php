@@ -53,14 +53,28 @@ class Profile extends Model
     }
 
     /**
-     * Not claimed by a pending refresh, or claimed so long ago that no run of that job can still be in flight.
+     * Columns that claim a profile for one refresh. Claiming moves next_refresh_at to the claim's
+     * expiry: claimed rows leave the due range the scheduler scans, and a claim whose job was lost
+     * becomes due again on its own once claim_ttl has passed.
+     *
+     * @return array<string, mixed>
+     */
+    public static function claimColumns(mixed $claimToken): array
+    {
+        return [
+            'claim_token' => $claimToken,
+            'queued_at' => now(),
+            'next_refresh_at' => now()->addSeconds(config('fansapi.refresh.claim_ttl')),
+        ];
+    }
+
+    /**
+     * Not claimed, or claimed by a job that is now presumed lost.
      */
     #[Scope]
     protected function claimable(Builder $query): void
     {
-        $query->where(fn (Builder $query) => $query
-            ->whereNull('claim_token')
-            ->orWhere('queued_at', '<', now()->subSeconds(config('fansapi.refresh.claim_ttl'))));
+        $query->where(fn (Builder $query) => $query->whereNull('claim_token')->orWhere('next_refresh_at', '<=', now()));
     }
 
     #[Scope]

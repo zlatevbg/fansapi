@@ -2,6 +2,7 @@
 
 namespace App\Actions\Refresh;
 
+use App\Enums\LogChannel;
 use App\Enums\RefreshOutcome;
 use App\Exceptions\UpstreamException;
 use App\Models\Profile;
@@ -9,6 +10,9 @@ use App\Models\ProfileRefreshAttempt;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
+use Psr\Log\LogLevel;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * One refresh attempt: one upstream call, recorded as one ProfileRefreshAttempt row.
@@ -34,21 +38,26 @@ class RefreshProfileAction
         ]);
         $profile->update(['last_attempted_at' => now()]);
         Context::add('attempt_id', $attempt->id);
-        Log::channel('refresh')->info('refresh.attempt.started');
+        Log::channel(LogChannel::Refresh->value)->info('refresh.attempt.started');
 
         $source = $this->container->make($profile->account->driver->sourceClass());
         $startedAt = hrtime(true);
 
         try {
             $snapshot = $source->fetch($profile);
+            $outcome = $this->applySnapshot->execute($profile->id, $claimToken, $snapshot);
         } catch (UpstreamException $exception) {
             $this->finish($attempt, $exception->outcome, $startedAt, $exception->httpStatus, error: $exception->getMessage());
 
             throw $exception;
+        } catch (Throwable $exception) {
+            // A bug or a DB/Redis error: close the attempt so it is counted, then let the job retry.
+            $this->finish($attempt, RefreshOutcome::UnexpectedError, $startedAt, null, error: $exception->getMessage());
+
+            throw $exception;
         }
 
-        $outcome = $this->applySnapshot->execute($profile->id, $claimToken, $snapshot);
-        $this->finish($attempt, $outcome, $startedAt, 200, revision: $snapshot->revision);
+        $this->finish($attempt, $outcome, $startedAt, Response::HTTP_OK, revision: $snapshot->revision);
 
         return $outcome;
     }
@@ -70,7 +79,9 @@ class RefreshProfileAction
             'finished_at' => now(),
         ]);
 
-        Log::channel('refresh')->log($outcome->isSuccessfulRefresh() || $outcome === RefreshOutcome::Stale ? 'info' : 'warning', 'refresh.attempt.finished', [
+        $level = $outcome->isSuccessfulRefresh() || $outcome === RefreshOutcome::Stale ? LogLevel::INFO : LogLevel::WARNING;
+
+        Log::channel(LogChannel::Refresh->value)->log($level, 'refresh.attempt.finished', [
             'outcome' => $outcome->value,
             'http_status' => $httpStatus,
             'revision' => $revision,

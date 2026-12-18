@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\LogChannel;
 use App\Enums\RefreshOutcome;
 use App\Models\Account;
 use App\Models\Profile;
 use Illuminate\Contracts\Cache\Repository;
-use Illuminate\Redis\Connections\Connection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
@@ -26,6 +26,18 @@ class AccountCooldowns
 
     private const int BACKLOG_CACHE_SECONDS = 5;
 
+    /**
+     * Start or lengthen a cooldown in one step: set reason and TTL only if no longer cooldown is
+     * running. KEYS[1] = cooldown key, ARGV[1] = reason, ARGV[2] = duration in ms. Returns 1 if set.
+     */
+    private const string EXTEND_SCRIPT = <<<'LUA'
+        if redis.call('PTTL', KEYS[1]) >= tonumber(ARGV[2]) then
+            return 0
+        end
+        redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+        return 1
+        LUA;
+
     public function __construct(private readonly Repository $cache) {}
 
     /**
@@ -34,19 +46,12 @@ class AccountCooldowns
      */
     public function extend(int $accountId, int $seconds, RefreshOutcome $reason): void
     {
-        $key = $this->key($accountId);
-        $until = now()->addSeconds(max(1, $seconds))->getTimestampMs();
-        $redis = $this->redis();
+        // Lua: checking the running cooldown and replacing it must be one step, or a cooldown that
+        // expires in between is lost (and the reason could be written without the TTL).
+        $changed = Redis::eval(self::EXTEND_SCRIPT, 1, $this->key($accountId), $reason->value, max(1, $seconds) * 1000);
 
-        $started = $redis->set($key, $reason->value, ['NX', 'PXAT' => $until]);
-        $extended = ! $started && $redis->pexpireAt($key, $until, 'GT');
-
-        if ($extended) {
-            $redis->set($key, $reason->value, ['XX', 'KEEPTTL']);
-        }
-
-        if ($started || $extended) {
-            Log::channel('refresh')->warning('refresh.account.cooldown', [
+        if ($changed === 1) {
+            Log::channel(LogChannel::Refresh->value)->warning('refresh.account.cooldown', [
                 'account_id' => $accountId,
                 'reason' => $reason->value,
                 'seconds' => $seconds,
@@ -60,9 +65,11 @@ class AccountCooldowns
     public function recordOutageFailure(int $accountId, RefreshOutcome $outcome): void
     {
         $key = self::OUTAGE_KEY_PREFIX.$accountId;
-        $redis = $this->redis();
-        $failures = $redis->incr($key);
-        $redis->expire($key, config('fansapi.refresh.outage_breaker.window'));
+        // MULTI/EXEC, so a worker dying between the two can't leave a counter that never expires.
+        [$failures] = Redis::transaction(function (\Redis $redis) use ($key) {
+            $redis->incr($key);
+            $redis->expire($key, config('fansapi.refresh.outage_breaker.window'));
+        });
 
         if ($failures >= config('fansapi.refresh.outage_breaker.threshold')) {
             $this->extend($accountId, config('fansapi.refresh.outage_breaker.cooldown'), $outcome);
@@ -74,21 +81,21 @@ class AccountCooldowns
      */
     public function recordUpstreamResponse(int $accountId): void
     {
-        $this->redis()->del(self::OUTAGE_KEY_PREFIX.$accountId);
+        Redis::del(self::OUTAGE_KEY_PREFIX.$accountId);
     }
 
     public function remainingSeconds(int $accountId): int
     {
-        $milliseconds = $this->redis()->pttl($this->key($accountId));
+        $milliseconds = Redis::pttl($this->key($accountId));
 
         return $milliseconds > 0 ? (int) ceil($milliseconds / 1000) : 0;
     }
 
     public function reason(int $accountId): ?RefreshOutcome
     {
-        $reason = $this->redis()->get($this->key($accountId));
+        $reason = Redis::get($this->key($accountId));
 
-        return $reason === false ? null : RefreshOutcome::tryFrom($reason);
+        return $reason === null ? null : RefreshOutcome::tryFrom($reason);
     }
 
     /**
@@ -128,16 +135,5 @@ class AccountCooldowns
     private function key(int $accountId): string
     {
         return self::KEY_PREFIX.$accountId;
-    }
-
-    /**
-     * The raw phpredis client: SET … PXAT and PEXPIREAT … GT need its option syntax. It still applies the key prefix.
-     */
-    private function redis(): \Redis
-    {
-        /** @var Connection $connection */
-        $connection = Redis::connection();
-
-        return $connection->client();
     }
 }

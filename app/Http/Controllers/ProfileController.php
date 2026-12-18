@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexProfileRequest;
 use App\Models\Profile;
+use App\Services\RefreshMetrics;
 use App\ViewModels\DashboardViewModel;
 use Illuminate\View\View;
 
@@ -19,7 +20,7 @@ class ProfileController extends Controller
             'queueSizes' => $dashboard->queueSizes(),
             'profiles' => $dashboard->profiles($request->search()),
             'search' => $request->search(),
-            'windowMinutes' => DashboardViewModel::METRICS_WINDOW_MINUTES,
+            'windowMinutes' => RefreshMetrics::WINDOW_MINUTES,
         ]);
     }
 

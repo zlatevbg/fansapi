@@ -13,8 +13,8 @@ class ProfileResponseParser
 {
     /**
      * The fake upstream format, old or new:
-     *   old: { likes, revision, username, ... }
-     *   new: { revision, profile: { likes, username, ... } }
+     *   old: { likes, revision, username?, ... }
+     *   new: { revision, profile: { likes, username?, ... } }
      *
      * @param  array<mixed>  $body
      */
@@ -46,9 +46,10 @@ class ProfileResponseParser
      */
     private function snapshot(array $profile, string $username, int $revision, array $body, string $likesField): ProfileSnapshot
     {
+        // Optional: the documented payloads carry only likes and revision. When present, it must match.
         $receivedUsername = $profile['username'] ?? null;
 
-        if (! is_string($receivedUsername) || strcasecmp($receivedUsername, $username) !== 0) {
+        if ($receivedUsername !== null && (! is_string($receivedUsername) || strcasecmp($receivedUsername, $username) !== 0)) {
             throw UpstreamException::invalid("expected username {$username}, got ".$this->describe($receivedUsername));
         }
 

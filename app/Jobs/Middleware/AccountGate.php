@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Middleware;
 
+use App\Enums\LogChannel;
 use App\Jobs\FetchProfileJob;
 use App\Models\Account;
 use App\Services\AccountCooldowns;
@@ -16,6 +17,13 @@ use Illuminate\Support\Facades\Redis;
  */
 class AccountGate
 {
+    /** A funnel slot outlives the longest job run by this much, then frees itself if the worker died. */
+    private const int SLOT_TTL_MARGIN = 30;
+
+    private const string DEFER_COOLDOWN = 'cooldown';
+
+    private const string DEFER_CONCURRENCY = 'concurrency';
+
     public function __construct(private readonly AccountCooldowns $cooldowns) {}
 
     public function handle(FetchProfileJob $job, Closure $next): void
@@ -31,26 +39,25 @@ class AccountGate
         }
 
         if ($this->cooldowns->remainingSeconds($account->id) > 0) {
-            $this->defer($job, $this->cooldowns->releaseDelay($account), $this->cooldowns->reason($account->id)?->value ?? 'cooldown');
+            $this->defer($job, $this->cooldowns->releaseDelay($account), $this->cooldowns->reason($account->id)?->value ?? self::DEFER_COOLDOWN);
 
             return;
         }
 
         Redis::funnel("refresh:funnel:account:{$account->id}")
             ->limit($account->max_concurrency)
-            // Safety TTL for a slot whose worker died: longer than the job may run.
-            ->releaseAfter(FetchProfileJob::TIMEOUT + 30)
+            ->releaseAfter(FetchProfileJob::TIMEOUT + self::SLOT_TTL_MARGIN)
             // Never wait for a slot inside the worker.
             ->block(0)
             ->then(
                 fn () => $next($job),
-                fn () => $this->defer($job, random_int(1, $this->cooldowns->spread($account)), 'concurrency'),
+                fn () => $this->defer($job, random_int(1, $this->cooldowns->spread($account)), self::DEFER_CONCURRENCY),
             );
     }
 
     private function defer(FetchProfileJob $job, int $delay, string $reason): void
     {
-        Log::channel('refresh')->info('refresh.job.deferred', ['reason' => $reason, 'delay' => $delay]);
+        Log::channel(LogChannel::Refresh->value)->info('refresh.job.deferred', ['reason' => $reason, 'delay' => $delay]);
 
         $job->release($delay);
     }

@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ApplyProfileSnapshotAction
 {
+    /** Rerun the transaction on a deadlock instead of losing the fetched data. */
+    public const int DEADLOCK_ATTEMPTS = 3;
+
     public function execute(int $profileId, string $claimToken, ProfileSnapshot $snapshot): RefreshOutcome
     {
         return DB::transaction(function () use ($profileId, $claimToken, $snapshot): RefreshOutcome {
@@ -55,6 +58,6 @@ class ApplyProfileSnapshotAction
             $profile->update($changes);
 
             return $outcome;
-        });
+        }, attempts: self::DEADLOCK_ATTEMPTS);
     }
 }

@@ -15,8 +15,6 @@ use Illuminate\Support\Facades\Queue;
 
 class DashboardViewModel
 {
-    public const int METRICS_WINDOW_MINUTES = 15;
-
     private const int PROFILES_PER_PAGE = 50;
 
     public function __construct(
@@ -29,7 +27,7 @@ class DashboardViewModel
      */
     public function accounts(): Collection
     {
-        return $this->metrics->forAccounts(now()->subMinutes(self::METRICS_WINDOW_MINUTES));
+        return $this->metrics->forAccounts(now()->subMinutes(RefreshMetrics::WINDOW_MINUTES));
     }
 
     /**

@@ -93,3 +93,17 @@ it('is applied to the job when it runs on a queue', function () {
     Http::assertNothingSent();
     expect($profile->refresh()->claim_token)->not->toBeNull();
 });
+
+it('lets the retry window end a job before the gate defers it again', function () {
+    // No Queue::fake(): the sync connection runs the job through its middleware, as a worker would.
+    Http::fake();
+    $profile = Profile::factory()->claimed()->create();
+    $this->travel(config('fansapi.refresh.retry_for') + 1)->seconds();
+    app(AccountCooldowns::class)->extend($profile->account_id, 30, RefreshOutcome::RateLimited);
+
+    FetchProfileJob::dispatch($profile->id, $profile->account_id, $profile->claim_token);
+
+    Http::assertNothingSent();
+    expect($profile->refresh()->claim_token)->toBeNull()
+        ->and($profile->last_failed_at)->toBeNull();
+});

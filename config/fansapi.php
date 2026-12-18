@@ -2,6 +2,9 @@
 
 $retryFor = (int) env('REFRESH_RETRY_FOR', 300);
 $queueRetryAfter = (int) env('REDIS_QUEUE_RETRY_AFTER', 90);
+$outageCooldown = (int) env('REFRESH_OUTAGE_COOLDOWN', 30);
+// How long the outage count outlives the breaker's pause, so the first failure after it reopens it.
+$outageWindowMargin = 30;
 
 return [
 
@@ -19,7 +22,7 @@ return [
         'http_connect_timeout' => 3,
         'http_timeout' => 10,
 
-        // How long a job keeps retrying, rate-limit releases included (Laravel's retryUntil).
+        // How long a refresh keeps trying, measured from when it was queued, waiting included (EnforceRetryWindow).
         'retry_for' => $retryFor,
 
         // A job can run until retry_for + one queue retry_after (worker died just before the deadline).
@@ -35,11 +38,12 @@ return [
         'auth_cooldown' => (int) env('REFRESH_AUTH_COOLDOWN', 300),
 
         // Circuit breaker: after `threshold` 5xx/timeouts in a row (each within `window` s of the last),
-        // pause the account for `cooldown` s instead of letting every job burn its retries.
+        // pause the account for `cooldown` s instead of letting every job burn its retries. The window
+        // outlasts the cooldown, so the count survives the pause and the first failure after it reopens.
         'outage_breaker' => [
             'threshold' => (int) env('REFRESH_OUTAGE_THRESHOLD', 5),
-            'window' => 60,
-            'cooldown' => (int) env('REFRESH_OUTAGE_COOLDOWN', 30),
+            'window' => $outageCooldown + $outageWindowMargin,
+            'cooldown' => $outageCooldown,
         ],
 
         // Minimum width of the random window used to spread released jobs of one account.
@@ -51,7 +55,11 @@ return [
             'max' => 6 * 3600,
         ],
 
+        // Profiles claimed per scheduler tick (every minute), in total and per account. The per-account
+        // cap is max_concurrency × dispatch_claims_per_slot (~1 refresh per slot per second), so one
+        // backlogged account cannot take the whole batch.
         'dispatch_batch_size' => (int) env('REFRESH_DISPATCH_BATCH_SIZE', 500),
+        'dispatch_claims_per_slot' => 60,
     ],
 
 ];

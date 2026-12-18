@@ -49,3 +49,10 @@ it('rejects a response for a different username', function () {
 it('rejects a profile that is not an object', function () {
     expectInvalid(fn () => $this->parser->parse(['revision' => 11, 'profile' => 'gone'], 'incident-creator'), 'profile is not an object');
 });
+
+it('accepts the documented payloads, which carry no username', function (array $body, int $likes) {
+    expect($this->parser->parse($body, 'incident-creator')->likes)->toBe($likes);
+})->with([
+    'old format' => [['likes' => 120_000, 'revision' => 10], 120_000],
+    'new format' => [['profile' => ['likes' => 121_000], 'revision' => 11], 121_000],
+]);

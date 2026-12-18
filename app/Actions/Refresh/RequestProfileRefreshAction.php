@@ -2,6 +2,7 @@
 
 namespace App\Actions\Refresh;
 
+use App\Enums\LogChannel;
 use App\Jobs\FetchProfileJob;
 use App\Models\Profile;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +23,7 @@ class RequestProfileRefreshAction
 
         $claimed = Profile::whereKey($profile->id)
             ->claimable()
-            ->update(['claim_token' => $claimToken, 'queued_at' => now()]);
+            ->update(Profile::claimColumns($claimToken));
 
         if ($claimed === 0) {
             return false;
@@ -30,7 +31,7 @@ class RequestProfileRefreshAction
 
         FetchProfileJob::dispatch($profile->id, $profile->account_id, $claimToken);
 
-        Log::channel('refresh')->info('refresh.requested', ['account_id' => $profile->account_id, 'profile_id' => $profile->id]);
+        Log::channel(LogChannel::Refresh->value)->info('refresh.requested', ['account_id' => $profile->account_id, 'profile_id' => $profile->id]);
 
         return true;
     }

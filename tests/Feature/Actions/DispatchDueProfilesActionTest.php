@@ -21,11 +21,7 @@ function dispatchedProfileIds(): array
 it('claims and queues only due profiles without a pending refresh', function () {
     $due = Profile::factory()->for($this->account)->create(['next_refresh_at' => now()->subMinute()]);
     Profile::factory()->for($this->account)->create(['next_refresh_at' => now()->addHour()]);
-    Profile::factory()->for($this->account)->create([
-        'next_refresh_at' => now()->subMinute(),
-        'claim_token' => 'pending-token',
-        'queued_at' => now()->subMinute(),
-    ]);
+    Profile::factory()->for($this->account)->claimed()->create();
 
     $dispatched = app(DispatchDueProfilesAction::class)->execute(100);
 
@@ -44,17 +40,24 @@ it('does not queue the same profile again on the next tick', function () {
     Queue::assertPushed(FetchProfileJob::class, 1);
 });
 
-it('reclaims a profile whose claim is older than the claim TTL', function () {
-    $stuck = Profile::factory()->for($this->account)->create([
-        'next_refresh_at' => now()->subHour(),
-        'claim_token' => 'lost-job-token',
-        'queued_at' => now()->subSeconds(config('fansapi.refresh.claim_ttl') + 1),
-    ]);
+it('moves a claimed profile out of the due range until its claim expires', function () {
+    $this->freezeSecond();
+    $profile = Profile::factory()->for($this->account)->create(['next_refresh_at' => now()->subMinute()]);
 
     app(DispatchDueProfilesAction::class)->execute(100);
 
+    expect($profile->refresh()->next_refresh_at->equalTo(now()->addSeconds(config('fansapi.refresh.claim_ttl'))))->toBeTrue();
+});
+
+it('reclaims a profile whose job was lost, once the claim TTL has passed', function () {
+    $stuck = Profile::factory()->for($this->account)->claimed()->create();
+    $lostToken = $stuck->claim_token;
+
+    $this->travel(config('fansapi.refresh.claim_ttl') + 1)->seconds();
+    app(DispatchDueProfilesAction::class)->execute(100);
+
     expect(dispatchedProfileIds())->toBe([$stuck->id])
-        ->and($stuck->refresh()->claim_token)->not->toBe('lost-job-token');
+        ->and($stuck->refresh()->claim_token)->not->toBe($lostToken);
 });
 
 it('skips accounts in cooldown', function () {
@@ -76,4 +79,24 @@ it('queues the most overdue profiles first when over the batch size', function (
     app(DispatchDueProfilesAction::class)->execute(2);
 
     expect(dispatchedProfileIds())->toBe([$oldest->id, $older->id]);
+});
+
+it('caps each account at its share of the batch, so a backlog does not starve other accounts', function () {
+    config(['fansapi.refresh.dispatch_claims_per_slot' => 1]);
+    $backlogged = Account::factory()->create(['max_concurrency' => 2]);
+    Profile::factory()->for($backlogged)->count(5)->create(['next_refresh_at' => now()->subHour()]);
+    $other = Profile::factory()->for($this->account)->create(['next_refresh_at' => now()->subMinute()]);
+
+    app(DispatchDueProfilesAction::class)->execute(100);
+
+    expect(Queue::pushed(FetchProfileJob::class)->countBy(fn (FetchProfileJob $job) => $job->accountId)->all())
+        ->toEqualCanonicalizing([$backlogged->id => 2, $this->account->id => 1])
+        ->and($other->refresh()->claim_token)->not->toBeNull();
+});
+
+it('never claims more than the batch size across accounts', function () {
+    Profile::factory()->for($this->account)->count(2)->create(['next_refresh_at' => now()->subMinute()]);
+    Profile::factory()->for(Account::factory())->count(2)->create(['next_refresh_at' => now()->subMinute()]);
+
+    expect(app(DispatchDueProfilesAction::class)->execute(3))->toBe(3);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Refresh;
 
+use App\Enums\LogChannel;
 use App\Enums\RefreshOutcome;
 use App\Models\Profile;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class MarkProfileRefreshFailedAction
             $profile = Profile::whereKey($profileId)->lockForUpdate()->first();
 
             if ($profile?->claim_token !== $claimToken) {
-                Log::channel('refresh')->info('refresh.job.superseded', ['profile_id' => $profileId, 'stage' => 'failed']);
+                Log::channel(LogChannel::Refresh->value)->info('refresh.job.superseded', ['profile_id' => $profileId, 'stage' => 'failed']);
 
                 return;
             }
@@ -40,6 +41,6 @@ class MarkProfileRefreshFailedAction
                 'claim_token' => null,
                 'queued_at' => null,
             ]);
-        });
+        }, attempts: ApplyProfileSnapshotAction::DEADLOCK_ATTEMPTS);
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\LogChannel;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
@@ -104,7 +105,7 @@ return [
         ],
 
         // JSON lines with account, profile, job and attempt context; set REFRESH_LOG_STREAM=php://stderr on Laravel Cloud.
-        'refresh' => [
+        LogChannel::Refresh->value => [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,

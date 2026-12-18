@@ -19,7 +19,7 @@ it('turns a job queued by the old code into a claimed FetchProfileJob', function
 
 it('does not queue a second refresh when one is already pending', function () {
     Queue::fake();
-    $profile = Profile::factory()->create(['claim_token' => 'pending', 'queued_at' => now()]);
+    $profile = Profile::factory()->claimed()->create();
 
     app()->call([new RefreshProfileJob($profile->id), 'handle']);
 

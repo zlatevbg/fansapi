@@ -48,7 +48,7 @@ class OnlyFansClient implements ProfileSource
             // Rules rotated: drop the cached copy so the next attempt signs with fresh rules.
             $this->cache->forget(self::RULES_CACHE_KEY);
 
-            throw new UpstreamException(RefreshOutcome::AuthFailed, 'OnlyFans rejected the request signature (stale signing rules)', $response->status());
+            throw new UpstreamException(RefreshOutcome::SignatureRejected, 'OnlyFans rejected the request signature (stale signing rules)', $response->status());
         }
 
         if ($response->failed()) {

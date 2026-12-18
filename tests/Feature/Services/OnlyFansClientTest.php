@@ -51,7 +51,7 @@ it('signs the request with the dynamic rules', function () {
         && ! $request->hasHeader('user-id'));
 });
 
-it('treats a rejected signature as an auth failure and reloads the rules for the next attempt', function () {
+it('reports a rejected signature as retryable and reloads the rules for the next attempt', function () {
     fakeOnlyFans([
         Http::response(['error' => ['code' => 401, 'message' => 'Please refresh the page']], 400),
         Http::response(responseFixture('onlyfans/madison420ivy')),
@@ -59,7 +59,7 @@ it('treats a rejected signature as an auth failure and reloads the rules for the
     $client = app(OnlyFansClient::class);
 
     expect(fn () => $client->fetch($this->profile))
-        ->toThrow(fn (UpstreamException $exception) => expect($exception->outcome)->toBe(RefreshOutcome::AuthFailed));
+        ->toThrow(fn (UpstreamException $exception) => expect($exception->outcome)->toBe(RefreshOutcome::SignatureRejected));
     expect($client->fetch($this->profile)->likes)->toBe(617_367);
 
     Http::assertSentCount(4);
