@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'fake_upstream' => [
+        'enabled' => (bool) env('FAKE_UPSTREAM_ENABLED', false),
+        'url' => env('FAKE_UPSTREAM_URL', 'http://app:8080/fake-upstream'),
+    ],
+
 ];

@@ -11,7 +11,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # Run as the host user so bind-mounted files stay owned by them.
 RUN groupadd -g ${GID} app && useradd -u ${UID} -g ${GID} -m app \
     && setcap -r /usr/local/bin/frankenphp \
-    && chown -R app:app /config/caddy /data/caddy
+    && chown -R app:app /config /data
 
 USER app
 WORKDIR /app

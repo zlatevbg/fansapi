@@ -1,0 +1,214 @@
+$ php artisan test   # against the broken (legacy) RefreshProfileJob, commit "Reproduce incident"
+
+
+   FAIL  Tests\Feature\Jobs\RefreshProfileJobTest
+  ✓ it stores likes from an old-format response                          0.99s  
+  ⨯ it stores likes from the new profile-format response                 0.03s  
+  ✓ it accepts an explicit zero likes value                              0.02s  
+  ⨯ it keeps the last valid profile when the likes field is missing      0.02s  
+  ⨯ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ⨯ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ⨯ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ⨯ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ⨯ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ⨯ it keeps the last valid profile on a 429 without Retry-After         0.02s  
+  ⨯ it keeps the last valid profile on a 500 with an empty body          0.02s  
+  ⨯ it keeps newer data when an older revision arrives last              0.02s  
+  ⨯ it keeps one profile with the same data when the same job runs twic… 0.02s  
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it stores likes from t…   
+  Failed asserting that 0 is identical to 121000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:42
+     38▕ 
+     39▕ it('stores likes from the new profile-format response', function () {
+     40▕     Http::fake(['*' => Http::response(upstreamFixture('incident-creator.profile'))]);
+     41▕ 
+  ➜  42▕     expect(refreshIncidentProfile()->likes)->toBe(121_000);
+     43▕ });
+     44▕ 
+     45▕ it('accepts an explicit zero likes value', function () {
+     46▕     Http::fake(['*' => Http::response(['revision' => 12, 'profile' => ['username' => 'incident-creator', 'likes' => 0]])]);
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:42
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:54
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:60
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:60
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:60
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:60
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:60
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:72
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps the last vali…   
+  Failed asserting that 0 is identical to 120000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:28
+     24▕ }
+     25▕ 
+     26▕ function expectLastValidProfileKept(Profile $profile): void
+     27▕ {
+  ➜  28▕     expect($profile->likes)->toBe(120_000)
+     29▕         ->and($profile->last_refreshed_at->equalTo(test()->lastRefreshedAt))->toBeTrue();
+     30▕ }
+     31▕ 
+     32▕ it('stores likes from an old-format response', function () {
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:28
+  2   tests/Feature/Jobs/RefreshProfileJobTest.php:78
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps newer data wh…   
+  Failed asserting that 120000 is identical to 121000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:89
+     85▕     ])]);
+     86▕ 
+     87▕     refreshIncidentProfile();
+     88▕ 
+  ➜  89▕     expect(refreshIncidentProfile()->likes)->toBe(121_000);
+     90▕ });
+     91▕ 
+     92▕ it('keeps one profile with the same data when the same job runs twice', function () {
+     93▕     Http::fake(['*' => Http::response(upstreamFixture('incident-creator.profile'))]);
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:89
+
+  ────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\Jobs\RefreshProfileJobTest > it keeps one profile w…   
+  Failed asserting that 0 is identical to 121000.
+
+  at tests/Feature/Jobs/RefreshProfileJobTest.php:99
+     95▕     refreshIncidentProfile();
+     96▕     refreshIncidentProfile();
+     97▕ 
+     98▕     expect(Profile::where('username', 'incident-creator')->count())->toBe(1)
+  ➜  99▕         ->and($this->profile->refresh()->likes)->toBe(121_000);
+    100▕ });
+    101▕
+
+  1   tests/Feature/Jobs/RefreshProfileJobTest.php:99
+
+
+  Tests:    11 failed, 2 passed (14 assertions)
+  Duration: 1.28s
+

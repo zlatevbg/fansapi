@@ -1,0 +1,11 @@
+{
+    "revision": 11,
+    "profile": {
+        "id": 900001,
+        "username": "incident-creator",
+        "name": "Incident Creator",
+        "about": "The profile from the incident report.",
+        "avatar": "https://example.test/avatars/incident-creator.jpg",
+        "likes": 121000
+    }
+}
