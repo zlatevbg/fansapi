@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AccountDriver;
 use App\Models\Account;
 use App\Models\Profile;
 use App\Models\User;
@@ -29,5 +30,12 @@ class DatabaseSeeder extends Seeder
             ['account_id' => $alpha->id, 'likes' => 120_000, 'last_refreshed_at' => now()->subDay()],
         );
         Profile::firstOrCreate(['username' => 'steady-creator'], ['account_id' => $bravo->id]);
+
+        // The real profile from the task, fetched from onlyfans.com without credentials.
+        $onlyFans = Account::firstOrCreate(
+            ['name' => 'onlyfans-public'],
+            ['driver' => AccountDriver::OnlyFans, 'credentials' => [], 'max_concurrency' => 1],
+        );
+        Profile::firstOrCreate(['username' => 'madison420ivy'], ['account_id' => $onlyFans->id]);
     }
 }

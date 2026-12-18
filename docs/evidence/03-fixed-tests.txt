@@ -1,0 +1,85 @@
+$ php artisan test   # after the fix (FetchProfileJob with validation, revisions, claims, account gate)
+
+
+   PASS  Tests\Unit\ProfileResponseParserTest
+  ✓ it reads both response formats with dataset "old: likes at the top…  0.09s  
+  ✓ it reads both response formats with dataset "new: likes inside prof… 0.01s  
+  ✓ it rejects a missing revision                                        0.01s  
+  ✓ it rejects a revision that is not a positive integer with dataset "… 0.01s  
+  ✓ it rejects a revision that is not a positive integer with dataset "… 0.01s  
+  ✓ it rejects a revision that is not a positive integer with dataset "… 0.01s  
+  ✓ it rejects a response for a different username                       0.01s  
+  ✓ it rejects a profile that is not an object                           0.01s  
+
+   PASS  Tests\Feature\Actions\DispatchDueProfilesActionTest
+  ✓ it claims and queues only due profiles without a pending refresh     2.20s  
+  ✓ it does not queue the same profile again on the next tick            0.02s  
+  ✓ it reclaims a profile whose claim is older than the claim TTL        0.02s  
+  ✓ it skips accounts in cooldown                                        0.02s  
+  ✓ it queues the most overdue profiles first when over the batch size   0.02s  
+
+   PASS  Tests\Feature\Actions\RequestProfileRefreshActionTest
+  ✓ it queues one job when the same refresh is requested twice           0.02s  
+  ✓ it reclaims a claim older than the claim TTL with a new token        0.02s  
+
+   PASS  Tests\Feature\Jobs\AccountGateTest
+  ✓ it releases a job of an account in cooldown without running it       0.02s  
+  ✓ it releases a job when its account already has max_concurrency refr… 0.03s  
+  ✓ it gives each account its own concurrency slots                      0.02s  
+  ✓ it lets jobs of other accounts through while one account is in cool… 0.02s  
+  ✓ it is applied to the job when it runs on a queue                     0.02s  
+
+   PASS  Tests\Feature\Jobs\FetchProfileJobTest
+  ✓ it stores likes from an old-format response                          0.06s  
+  ✓ it stores likes from the new profile-format response                 0.03s  
+  ✓ it accepts an explicit zero likes value                              0.03s  
+  ✓ it keeps the last valid profile when the likes field is missing      0.02s  
+  ✓ it keeps the last valid profile when likes is invalid with dataset…  0.03s  
+  ✓ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ✓ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ✓ it keeps the last valid profile when likes is invalid with dataset…  0.03s  
+  ✓ it keeps the last valid profile when likes is invalid with dataset…  0.02s  
+  ✓ it keeps the last valid profile on a 429 without Retry-After         0.03s  
+  ✓ it keeps the last valid profile on a 500 with an empty body          0.03s  
+  ✓ it keeps newer data when an older revision arrives last              0.04s  
+  ✓ it keeps one profile with the same data when the same job runs twic… 0.03s  
+  ✓ it confirms the stored data when the upstream returns the same revi… 0.02s  
+  ✓ it schedules the next refresh by likes, with exactly 100,000 in the… 0.03s  
+  ✓ it schedules the next refresh by likes, with exactly 100,000 in the… 0.03s  
+  ✓ it schedules the next refresh by likes, with exactly 100,000 in the… 0.03s  
+  ✓ it keeps the last valid profile on a connection timeout and rethrow… 0.03s  
+  ✓ it gives up on a 404 and records the failure apart from the last su… 0.02s  
+  ✓ it backs off longer after each consecutive failure, up to the cap w… 0.02s  
+  ✓ it backs off longer after each consecutive failure, up to the cap w… 0.02s  
+  ✓ it records a worker timeout as a timeout                             0.02s  
+  ✓ it pauses the whole account on an auth failure and gives up with (4… 0.02s  
+  ✓ it pauses the whole account on an auth failure and gives up with (4… 0.02s  
+  ✓ it honours Retry-After on a 429 with dataset "seconds"               0.02s  
+  ✓ it honours Retry-After on a 429 with dataset "HTTP date"             0.02s  
+  ✓ it does not touch the upstream or the new claim when its own claim…  0.02s  
+  ✓ it stores newer data but leaves scheduling to the new owner when it… 0.02s  
+
+   PASS  Tests\Feature\Jobs\LegacyRefreshProfileJobTest
+  ✓ it stores zero likes from the new profile-format response and calls… 0.03s  
+  ✓ it wipes the profile on a 429 and sleeps in the worker between retr… 0.02s  
+
+   PASS  Tests\Feature\Jobs\RefreshProfileJobTest
+  ✓ it turns a job queued by the old code into a claimed FetchProfileJo… 0.02s  
+  ✓ it does not queue a second refresh when one is already pending       0.01s  
+
+   PASS  Tests\Feature\Services\AccountCooldownsTest
+  ✓ it never shortens a running cooldown, nor replaces its reason        0.01s  
+  ✓ it extends a running cooldown and keeps the latest reason            0.01s  
+  ✓ it lists only the accounts in cooldown                               0.01s  
+  ✓ it spreads released jobs over the time the account needs to drain i… 0.04s  
+  ✓ it uses the minimum spread when the account has little waiting       0.01s  
+
+   PASS  Tests\Feature\Services\OnlyFansClientTest
+  ✓ it maps a public OnlyFans profile, with favoritedCount as likes      0.02s  
+  ✓ it signs the request with the dynamic rules                          0.02s  
+  ✓ it treats a rejected signature as an auth failure and reloads the r… 0.02s  
+  ✓ it rejects a profile without favoritedCount                          0.01s  
+
+  Tests:    61 passed (217 assertions)
+  Duration: 3.60s
+

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\AccountDriver;
 use App\Models\Account;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -15,7 +16,9 @@ class AccountFactory extends Factory
     {
         return [
             'name' => fake()->unique()->userName(),
+            'driver' => AccountDriver::Fake,
             'credentials' => ['token' => Str::random(40)],
+            'max_concurrency' => 2,
         ];
     }
 }

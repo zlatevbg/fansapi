@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /*
@@ -16,22 +17,10 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(fn () => Redis::connection()->flushdb())
     ->in('Feature');
 
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
+pest()->extend(TestCase::class)->in('Unit');
 
 /*
 |--------------------------------------------------------------------------
@@ -40,11 +29,11 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
- * A recorded upstream response body from resources/fixtures/upstream.
+ * A recorded response body from resources/fixtures, e.g. responseFixture('upstream/incident-creator.legacy').
  *
  * @return array<string, mixed>
  */
-function upstreamFixture(string $name): array
+function responseFixture(string $path): array
 {
-    return json_decode(file_get_contents(resource_path("fixtures/upstream/{$name}.json")), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode(file_get_contents(resource_path("fixtures/{$path}.json")), true, flags: JSON_THROW_ON_ERROR);
 }

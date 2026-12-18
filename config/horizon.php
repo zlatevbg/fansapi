@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\QueueName;
 use Illuminate\Support\Str;
 
 return [
@@ -199,32 +200,28 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => ['default'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 1,
-            'maxTime' => 0,
+            'queue' => [QueueName::Refresh->value, QueueName::Default->value],
+            // ponytail: one queue and a fixed pool, so contention between accounts is reproducible.
+            // Isolation comes from the per-account gate (AccountGate), not from separate queues.
+            'balance' => false,
+            'maxProcesses' => (int) env('HORIZON_PROCESSES', 4),
+            'maxTime' => 3600,
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 1,
-            'timeout' => 60,
+            // Above the longest job timeout (FetchProfileJob: 30 s), a few seconds below redis retry_after (90 s).
+            'timeout' => 45,
             'nice' => 0,
         ],
     ],
 
     'environments' => [
         'production' => [
-            'supervisor-1' => [
-                'maxProcesses' => 10,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
+            'supervisor-1' => [],
         ],
 
         'local' => [
-            'supervisor-1' => [
-                'maxProcesses' => 3,
-            ],
+            'supervisor-1' => [],
         ],
     ],
 

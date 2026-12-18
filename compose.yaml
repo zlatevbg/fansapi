@@ -54,6 +54,10 @@ services:
 
   redis:
     image: valkey/valkey:8-alpine
+    # Queue data must survive `make stop`; noeviction (the default) so Redis never drops jobs silently.
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 3s
@@ -61,3 +65,4 @@ services:
 
 volumes:
   mysql:
+  redis:

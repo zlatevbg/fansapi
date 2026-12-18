@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -100,6 +101,17 @@ return [
                 'connectionString' => 'tls://'.env('PAPERTRAIL_URL').':'.env('PAPERTRAIL_PORT'),
             ],
             'processors' => [PsrLogMessageProcessor::class],
+        ],
+
+        // JSON lines with account, profile, job and attempt context; set REFRESH_LOG_STREAM=php://stderr on Laravel Cloud.
+        'refresh' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_LEVEL', 'debug'),
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => env('REFRESH_LOG_STREAM', storage_path('logs/refresh.log')),
+            ],
+            'formatter' => JsonFormatter::class,
         ],
 
         'stderr' => [

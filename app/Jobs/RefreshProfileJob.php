@@ -2,36 +2,30 @@
 
 namespace App\Jobs;
 
+use App\Actions\Refresh\RequestProfileRefreshAction;
 use App\Models\Profile;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * Rollout shim, kept for one release: jobs queued by the old code are stored as
+ * RefreshProfileJob(int $profileId) and still sit on the `default` queue after the deploy.
+ * Instead of running the old logic, each one requests a refresh the new way (claim + FetchProfileJob).
+ *
+ * Remove once no RefreshProfileJob payloads remain on any queue (Horizon: search the class name).
+ */
 class RefreshProfileJob implements ShouldQueue
 {
     use Queueable;
 
     public function __construct(public int $profileId) {}
 
-    public function handle(): void
+    public function handle(RequestProfileRefreshAction $requestRefresh): void
     {
-        $profile = Profile::with('account')->findOrFail($this->profileId);
+        $profile = Profile::find($this->profileId);
 
-        $response = Http::baseUrl(config('services.fake_upstream.url'))
-            ->withToken($profile->account->credentials['token'])
-            ->timeout(30)
-            ->retry(3, 2000, throw: false)
-            ->get("users/{$profile->username}");
-
-        $data = $response->json() ?? [];
-
-        $profile->update([
-            'likes' => $data['likes'] ?? 0,
-            'raw' => $data,
-            'last_refreshed_at' => now(),
-        ]);
-
-        Log::info('Profile refreshed', ['profile_id' => $profile->id, 'likes' => $profile->likes]);
+        if ($profile !== null) {
+            $requestRefresh->execute($profile);
+        }
     }
 }

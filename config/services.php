@@ -40,4 +40,10 @@ return [
         'url' => env('FAKE_UPSTREAM_URL', 'http://app:8080/fake-upstream'),
     ],
 
+    'onlyfans' => [
+        'url' => env('ONLYFANS_URL', 'https://onlyfans.com'),
+        // Public request-signing rules, maintained by the community. Cached for an hour.
+        'rules_url' => env('ONLYFANS_RULES_URL', 'https://raw.githubusercontent.com/DATAHOARDERS/dynamic-rules/main/onlyfans.json'),
+    ],
+
 ];
