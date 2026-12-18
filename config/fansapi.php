@@ -47,7 +47,7 @@ return [
         ],
 
         // Minimum width of the random window used to spread released jobs of one account.
-        'release_spread_min' => 5,
+        'release_spread_min' => 1,
 
         // Delay before a profile is retried after a refresh gave up: base * 2^(failures - 1), capped.
         'failure_backoff' => [

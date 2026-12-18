@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTO\FakeUpstreamScenario;
 use App\Enums\FakeUpstreamFormat;
 use Illuminate\Contracts\Cache\Repository;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A stand-in for the profile upstream, so failures can be reproduced on demand.
@@ -14,6 +15,13 @@ use Illuminate\Contracts\Cache\Repository;
 class FakeUpstream
 {
     private const string KEY_PREFIX = 'fake-upstream:';
+
+    /** The statuses an account's requests are answered with (a request without a token has no account). */
+    public const array STATUSES = [
+        Response::HTTP_OK,
+        Response::HTTP_TOO_MANY_REQUESTS,
+        Response::HTTP_INTERNAL_SERVER_ERROR,
+    ];
 
     public function __construct(private readonly Repository $cache) {}
 
@@ -27,6 +35,46 @@ class FakeUpstream
     public function saveScenario(string $token, FakeUpstreamScenario $scenario): void
     {
         $this->cache->forever($this->scenarioKey($token), $scenario->toArray());
+    }
+
+    /**
+     * Count one answered request per account and status: the workload's neutral attempt count,
+     * the same for the legacy job (which records nothing) and the fixed one.
+     */
+    public function recordRequest(string $token, int $status): void
+    {
+        $this->cache->increment($this->requestsKey($token, $status));
+    }
+
+    /**
+     * @return array<int, int> Requests answered per status since the last reset.
+     */
+    public function requestCounts(string $token): array
+    {
+        return collect(self::STATUSES)->mapWithKeys(fn (int $status) => [$status => (int) $this->cache->get($this->requestsKey($token, $status), 0)])->all();
+    }
+
+    public function resetRequestCounts(string $token): void
+    {
+        foreach (self::STATUSES as $status) {
+            $this->cache->forget($this->requestsKey($token, $status));
+        }
+    }
+
+    /**
+     * The likes a generated profile always reports: what a correct refresh must store.
+     */
+    public function generatedLikes(string $username): int
+    {
+        return crc32($username) % 250_000;
+    }
+
+    /**
+     * Start the profile's revision counter again, so a repeated workload sees the same revisions.
+     */
+    public function resetRevision(string $username): void
+    {
+        $this->cache->forget(self::KEY_PREFIX."revision:{$username}");
     }
 
     public function isRateLimited(string $token, FakeUpstreamScenario $scenario): bool
@@ -66,7 +114,7 @@ class FakeUpstream
             'name' => str($username)->replace(['-', '_'], ' ')->title()->toString(),
             'about' => "Generated profile for {$username}.",
             'avatar' => "https://example.test/avatars/{$username}.jpg",
-            'likes' => crc32($username) % 250_000,
+            'likes' => $this->generatedLikes($username),
         ];
         $revision = $this->cache->increment(self::KEY_PREFIX."revision:{$username}");
 
@@ -74,6 +122,11 @@ class FakeUpstream
             FakeUpstreamFormat::Legacy => [...$profile, 'revision' => $revision],
             FakeUpstreamFormat::Profile => ['revision' => $revision, 'profile' => $profile],
         };
+    }
+
+    private function requestsKey(string $token, int $status): string
+    {
+        return self::KEY_PREFIX.'requests:'.$this->hash($token).':'.$status;
     }
 
     private function scenarioKey(string $token): string

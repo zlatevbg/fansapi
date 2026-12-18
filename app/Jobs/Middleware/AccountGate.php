@@ -12,13 +12,23 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
 /**
- * Keeps one account from using up the workers. A job whose account is cooling down, or already has
- * max_concurrency refreshes in flight, is released without calling the upstream or sleeping.
+ * Keeps one account from using up the workers. A job whose account is cooling down is released at
+ * once. One whose account already has max_concurrency refreshes in flight waits up to
+ * SLOT_WAIT_SECONDS for a slot (a fast account frees one within milliseconds), then is released
+ * without calling the upstream.
  */
 class AccountGate
 {
     /** A funnel slot outlives the longest job run by this much, then frees itself if the worker died. */
     private const int SLOT_TTL_MARGIN = 30;
+
+    /**
+     * The longest a worker waits for a slot, so one full account costs others at most this per pop.
+     * Releasing at once instead would add at least 1 s (the queue's delay granularity) to every wait.
+     */
+    private const int SLOT_WAIT_SECONDS = 1;
+
+    private const int SLOT_POLL_MS = 50;
 
     private const string DEFER_COOLDOWN = 'cooldown';
 
@@ -47,8 +57,8 @@ class AccountGate
         Redis::funnel("refresh:funnel:account:{$account->id}")
             ->limit($account->max_concurrency)
             ->releaseAfter(FetchProfileJob::TIMEOUT + self::SLOT_TTL_MARGIN)
-            // Never wait for a slot inside the worker.
-            ->block(0)
+            ->block(self::SLOT_WAIT_SECONDS)
+            ->sleep(self::SLOT_POLL_MS)
             ->then(
                 fn () => $next($job),
                 fn () => $this->defer($job, random_int(1, $this->cooldowns->spread($account)), self::DEFER_CONCURRENCY),

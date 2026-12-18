@@ -32,6 +32,7 @@
         <env name="SCOUT_DRIVER" value="database"/>
         <env name="LOG_STACK" value="null"/>
         <env name="REFRESH_LOG_STREAM" value="php://memory"/>
+        <env name="FAKE_UPSTREAM_ENABLED" value="true"/>
         <env name="FAKE_UPSTREAM_URL" value="http://fake-upstream.test"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

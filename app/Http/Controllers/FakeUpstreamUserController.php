@@ -25,16 +25,18 @@ class FakeUpstreamUserController extends Controller
             Sleep::for($scenario->latencyMs)->milliseconds();
         }
 
-        if ($upstream->isRateLimited($token, $scenario)) {
-            $headers = $scenario->retryAfter === null ? [] : ['Retry-After' => $scenario->retryAfter];
+        $response = match (true) {
+            $upstream->isRateLimited($token, $scenario) => response(
+                '',
+                Response::HTTP_TOO_MANY_REQUESTS,
+                $scenario->retryAfter === null ? [] : ['Retry-After' => $scenario->retryAfter],
+            ),
+            Lottery::odds($scenario->serverErrorRatio)->choose() => response('', Response::HTTP_INTERNAL_SERVER_ERROR),
+            default => response()->json($upstream->profileBody($username, $scenario->format)),
+        };
 
-            return response('', Response::HTTP_TOO_MANY_REQUESTS, $headers);
-        }
+        $upstream->recordRequest($token, $response->getStatusCode());
 
-        if (Lottery::odds($scenario->serverErrorRatio)->choose()) {
-            return response('', Response::HTTP_INTERNAL_SERVER_ERROR);
-        }
-
-        return response()->json($upstream->profileBody($username, $scenario->format));
+        return $response;
     }
 }

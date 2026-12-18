@@ -6,6 +6,7 @@ use App\Enums\LogChannel;
 use App\Enums\RefreshOutcome;
 use App\Models\Account;
 use App\Models\Profile;
+use App\Models\ProfileRefreshAttempt;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -25,6 +26,12 @@ class AccountCooldowns
     private const string OUTAGE_KEY_PREFIX = 'refresh:outage:account:';
 
     private const int BACKLOG_CACHE_SECONDS = 5;
+
+    /** Recent attempts used to estimate how long one refresh of the account takes. */
+    private const int DURATION_SAMPLE_SECONDS = 300;
+
+    /** The estimate before the account has any recent attempts. */
+    private const float DEFAULT_REFRESH_SECONDS = 1.0;
 
     /**
      * Start or lengthen a cooldown in one step: set reason and TTL only if no longer cooldown is
@@ -84,6 +91,14 @@ class AccountCooldowns
         Redis::del(self::OUTAGE_KEY_PREFIX.$accountId);
     }
 
+    /**
+     * End any cooldown and forget the outage count, e.g. before a repeatable workload run.
+     */
+    public function reset(int $accountId): void
+    {
+        Redis::del($this->key($accountId), self::OUTAGE_KEY_PREFIX.$accountId);
+    }
+
     public function remainingSeconds(int $accountId): int
     {
         $milliseconds = Redis::pttl($this->key($accountId));
@@ -118,18 +133,31 @@ class AccountCooldowns
     }
 
     /**
-     * Seconds needed to drain the account's pending refreshes through its concurrency limit,
-     * assuming ~1 s per refresh, and at least release_spread_min.
+     * Seconds the account needs to drain its pending refreshes through its concurrency limit, at its
+     * recent average refresh duration, and at least release_spread_min. A fast account's jobs come
+     * back within a second or two; a slow account's wait longer instead of churning the queue.
      */
     public function spread(Account $account): int
     {
-        $backlog = $this->cache->remember(
-            "refresh:backlog:account:{$account->id}",
+        [$backlog, $averageSeconds] = $this->cache->remember(
+            "refresh:drain:account:{$account->id}",
             self::BACKLOG_CACHE_SECONDS,
-            fn () => Profile::where('account_id', $account->id)->whereNotNull('claim_token')->count(),
+            fn () => [
+                Profile::where('account_id', $account->id)->whereNotNull('claim_token')->count(),
+                $this->averageRefreshSeconds($account->id),
+            ],
         );
 
-        return max(config('fansapi.refresh.release_spread_min'), (int) ceil($backlog / max(1, $account->max_concurrency)));
+        return max(config('fansapi.refresh.release_spread_min'), (int) ceil($backlog * $averageSeconds / max(1, $account->max_concurrency)));
+    }
+
+    private function averageRefreshSeconds(int $accountId): float
+    {
+        $averageMs = ProfileRefreshAttempt::where('account_id', $accountId)
+            ->where('started_at', '>=', now()->subSeconds(self::DURATION_SAMPLE_SECONDS))
+            ->avg('duration_ms');
+
+        return $averageMs === null ? self::DEFAULT_REFRESH_SECONDS : $averageMs / 1000;
     }
 
     private function key(int $accountId): string

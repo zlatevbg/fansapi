@@ -1,0 +1,68 @@
+$ php artisan workload:run --legacy   # run 1
+Workload legacy-20261218-112735: LegacyRefreshProfileJob (broken handler)
+    0 s: 41 profiles waiting, 83 jobs queued
+    5 s: 37 profiles waiting, 79 jobs queued
+   10 s: 33 profiles waiting, 75 jobs queued
+   15 s: 29 profiles waiting, 71 jobs queued
+   20 s: 23 profiles waiting, 63 jobs queued
+   25 s: 0 profiles waiting, 1 jobs queued
+
++------------------------------------------+-------------------+-----------------+
+| Metric                                   | alpha             | bravo           |
++------------------------------------------+-------------------+-----------------+
+| Profiles                                 | 21                | 20              |
+| Refresh requests (with duplicates)       | 63                | 20              |
+| Jobs queued                              | 63                | 20              |
+| Reported as refreshed                    | 63                | 20              |
+| Upstream requests (200 / 429 / 500)      | 108 (48 / 55 / 5) | 20 (20 / 0 / 0) |
+| Profiles with correct data               | 0                 | 0               |
+| Profiles still on last valid data        | 0                 | 0               |
+| Profiles with lost data                  | 21                | 20              |
+| Upstream requests per correct profile    | —                 | —               |
+| Wait until refreshed: median / worst (s) | 13 / 22           | 24 / 25         |
++------------------------------------------+-------------------+-----------------+
++------------------------------------------------------------+--------------------------------+
+| Data check                                                 | Result                         |
++------------------------------------------------------------+--------------------------------+
+| incident-creator likes / revision                          | 0 / 10 (expected 121,000 / 11) |
+| Profiles with likes 0 or empty                             | 41                             |
+| Profiles whose stored payload was wiped (raw = [])         | 0                              |
+| Replay of a finished incident job: extra upstream requests | 2                              |
+| Replay: incident likes before → after                      | 0 → 0                          |
+| Replay: profile written again                              | yes                            |
+| Total time until drained (s)                               | 25                             |
++------------------------------------------------------------+--------------------------------+
+
+$ php artisan workload:run --legacy   # run 2
+Workload legacy-20261218-112850: LegacyRefreshProfileJob (broken handler)
+    0 s: 41 profiles waiting, 83 jobs queued
+    5 s: 38 profiles waiting, 80 jobs queued
+   10 s: 33 profiles waiting, 75 jobs queued
+   15 s: 29 profiles waiting, 71 jobs queued
+   20 s: 23 profiles waiting, 63 jobs queued
+
++------------------------------------------+-------------------+-----------------+
+| Metric                                   | alpha             | bravo           |
++------------------------------------------+-------------------+-----------------+
+| Profiles                                 | 21                | 20              |
+| Refresh requests (with duplicates)       | 63                | 20              |
+| Jobs queued                              | 63                | 20              |
+| Reported as refreshed                    | 63                | 20              |
+| Upstream requests (200 / 429 / 500)      | 106 (48 / 55 / 3) | 20 (20 / 0 / 0) |
+| Profiles with correct data               | 0                 | 0               |
+| Profiles still on last valid data        | 0                 | 0               |
+| Profiles with lost data                  | 21                | 20              |
+| Upstream requests per correct profile    | —                 | —               |
+| Wait until refreshed: median / worst (s) | 13 / 21           | 24 / 24         |
++------------------------------------------+-------------------+-----------------+
++------------------------------------------------------------+--------------------------------+
+| Data check                                                 | Result                         |
++------------------------------------------------------------+--------------------------------+
+| incident-creator likes / revision                          | 0 / 10 (expected 121,000 / 11) |
+| Profiles with likes 0 or empty                             | 41                             |
+| Profiles whose stored payload was wiped (raw = [])         | 0                              |
+| Replay of a finished incident job: extra upstream requests | 1                              |
+| Replay: incident likes before → after                      | 0 → 0                          |
+| Replay: profile written again                              | yes                            |
+| Total time until drained (s)                               | 24                             |
++------------------------------------------------------------+--------------------------------+

@@ -206,7 +206,12 @@ return [
             // ponytail: one queue and a fixed pool, so contention between accounts is reproducible.
             // Isolation comes from the per-account gate (AccountGate), not from separate queues.
             'balance' => false,
+            // balance=false still autoscales one pool between minProcesses and maxProcesses; equal = fixed.
+            'minProcesses' => (int) env('HORIZON_PROCESSES', 4),
             'maxProcesses' => (int) env('HORIZON_PROCESSES', 4),
+            // Idle poll interval (default 3 s). Jobs released for a short wait sit in the delayed set, so the
+            // queue looks empty; a 3 s sleep would add up to 3 s to every 1 s concurrency deferral.
+            'sleep' => 1,
             'maxTime' => 3600,
             'maxJobs' => 0,
             'memory' => 128,

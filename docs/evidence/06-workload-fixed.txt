@@ -1,0 +1,79 @@
+$ php artisan workload:run   # run 1
+Workload fixed-20261218-112807: FetchProfileJob (fix)
+    0 s: 41 profiles waiting, 41 jobs queued
+    5 s: 21 profiles waiting, 21 jobs queued
+   10 s: 21 profiles waiting, 21 jobs queued
+   15 s: 21 profiles waiting, 21 jobs queued
+   20 s: 21 profiles waiting, 21 jobs queued
+   25 s: 17 profiles waiting, 17 jobs queued
+   30 s: 1 profiles waiting, 1 jobs queued
+   35 s: 1 profiles waiting, 1 jobs queued
+
++------------------------------------------+-----------------+-----------------+
+| Metric                                   | alpha           | bravo           |
++------------------------------------------+-----------------+-----------------+
+| Profiles                                 | 21              | 20              |
+| Refresh requests (with duplicates)       | 63              | 20              |
+| Jobs queued                              | 21              | 20              |
+| Reported as refreshed                    | 21              | 20              |
+| Upstream requests (200 / 429 / 500)      | 28 (21 / 6 / 1) | 20 (20 / 0 / 0) |
+| Profiles with correct data               | 21              | 20              |
+| Profiles still on last valid data        | 0               | 0               |
+| Profiles with lost data                  | 0               | 0               |
+| Upstream requests per correct profile    | 1.33            | 1               |
+| Wait until refreshed: median / worst (s) | 27 / 39         | 1 / 4           |
++------------------------------------------+-----------------+-----------------+
++------------------------------------------------------------+--------------------------------------+
+| Data check                                                 | Result                               |
++------------------------------------------------------------+--------------------------------------+
+| incident-creator likes / revision                          | 121,000 / 11 (expected 121,000 / 11) |
+| Profiles with likes 0 or empty                             | 0                                    |
+| Profiles whose stored payload was wiped (raw = [])         | 0                                    |
+| Replay of a finished incident job: extra upstream requests | 0                                    |
+| Replay: incident likes before → after                      | 121,000 → 121,000                    |
+| Replay: profile written again                              | no                                   |
+| Total time until drained (s)                               | 39                                   |
++------------------------------------------------------------+--------------------------------------+
+Attempt outcomes: alpha {"rate_limited":6,"succeeded":21,"server_error":1}, bravo {"succeeded":20}, onlyfans-public []
+Logs: grep '"workload_run":"fixed-20261218-112807"' storage/logs/refresh.log
+
+$ php artisan workload:run   # run 2
+Workload fixed-20261218-112918: FetchProfileJob (fix)
+    0 s: 41 profiles waiting, 41 jobs queued
+    5 s: 21 profiles waiting, 21 jobs queued
+   10 s: 21 profiles waiting, 21 jobs queued
+   15 s: 21 profiles waiting, 21 jobs queued
+   20 s: 21 profiles waiting, 21 jobs queued
+   25 s: 21 profiles waiting, 21 jobs queued
+   30 s: 20 profiles waiting, 20 jobs queued
+   35 s: 4 profiles waiting, 4 jobs queued
+   40 s: 4 profiles waiting, 4 jobs queued
+   45 s: 2 profiles waiting, 2 jobs queued
+
++------------------------------------------+-----------------+-----------------+
+| Metric                                   | alpha           | bravo           |
++------------------------------------------+-----------------+-----------------+
+| Profiles                                 | 21              | 20              |
+| Refresh requests (with duplicates)       | 63              | 20              |
+| Jobs queued                              | 21              | 20              |
+| Reported as refreshed                    | 21              | 20              |
+| Upstream requests (200 / 429 / 500)      | 31 (21 / 6 / 4) | 20 (20 / 0 / 0) |
+| Profiles with correct data               | 21              | 20              |
+| Profiles still on last valid data        | 0               | 0               |
+| Profiles with lost data                  | 0               | 0               |
+| Upstream requests per correct profile    | 1.48            | 1               |
+| Wait until refreshed: median / worst (s) | 31 / 46         | 2 / 3           |
++------------------------------------------+-----------------+-----------------+
++------------------------------------------------------------+--------------------------------------+
+| Data check                                                 | Result                               |
++------------------------------------------------------------+--------------------------------------+
+| incident-creator likes / revision                          | 121,000 / 11 (expected 121,000 / 11) |
+| Profiles with likes 0 or empty                             | 0                                    |
+| Profiles whose stored payload was wiped (raw = [])         | 0                                    |
+| Replay of a finished incident job: extra upstream requests | 0                                    |
+| Replay: incident likes before → after                      | 121,000 → 121,000                    |
+| Replay: profile written again                              | no                                   |
+| Total time until drained (s)                               | 46                                   |
++------------------------------------------------------------+--------------------------------------+
+Attempt outcomes: alpha {"rate_limited":6,"succeeded":21,"server_error":4}, bravo {"succeeded":20}, onlyfans-public []
+Logs: grep '"workload_run":"fixed-20261218-112918"' storage/logs/refresh.log
