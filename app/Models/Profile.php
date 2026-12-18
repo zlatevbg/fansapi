@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Laravel\Scout\Searchable;
 
 #[Fillable([
     'account_id', 'username', 'upstream_id', 'name', 'avatar_url', 'about', 'likes', 'revision', 'raw',
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
-    use HasFactory;
+    use HasFactory, Searchable;
 
     /**
      * @return BelongsTo<Account, $this>
@@ -36,6 +37,19 @@ class Profile extends Model
     public function refreshAttempts(): HasMany
     {
         return $this->hasMany(ProfileRefreshAttempt::class);
+    }
+
+    /**
+     * Searched with the Scout database engine (LIKE on these columns).
+     *
+     * @return array<string, mixed>
+     */
+    public function toSearchableArray(): array
+    {
+        return [
+            'username' => $this->username,
+            'name' => $this->name,
+        ];
     }
 
     /**

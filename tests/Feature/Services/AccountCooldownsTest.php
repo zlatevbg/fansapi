@@ -44,3 +44,16 @@ it('uses the minimum spread when the account has little waiting', function () {
 
     expect($this->cooldowns->spread($account))->toBe(config('fansapi.refresh.release_spread_min'));
 });
+
+it('reopens on the first failure after an outage cooldown ends', function () {
+    config(['fansapi.refresh.outage_breaker.cooldown' => 1]);
+    foreach (range(1, config('fansapi.refresh.outage_breaker.threshold')) as $failure) {
+        $this->cooldowns->recordOutageFailure(1, RefreshOutcome::ServerError);
+    }
+    usleep(1_100_000);
+    expect($this->cooldowns->remainingSeconds(1))->toBe(0);
+
+    $this->cooldowns->recordOutageFailure(1, RefreshOutcome::ServerError);
+
+    expect($this->cooldowns->remainingSeconds(1))->toBe(1);
+});

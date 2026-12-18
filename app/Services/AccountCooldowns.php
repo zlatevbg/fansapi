@@ -11,12 +11,18 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
 /**
- * Per-account pause shared by every job and worker: after a 429 or an auth failure, no job of the
- * account calls the upstream until the cooldown ends. A Redis key whose expiry is the end time.
+ * Per-account pause shared by every job and worker: after a 429, an auth failure or an outage
+ * (too many 5xx/timeouts in a row), no job of the account calls the upstream until the cooldown
+ * ends. A Redis key whose expiry is the end time.
+ *
+ * The outage counter makes this a circuit breaker: open = cooldown running, half-open = the
+ * cooldown ended and the counter is still above the threshold, so one more failure reopens it.
  */
 class AccountCooldowns
 {
     private const string KEY_PREFIX = 'refresh:cooldown:account:';
+
+    private const string OUTAGE_KEY_PREFIX = 'refresh:outage:account:';
 
     private const int BACKLOG_CACHE_SECONDS = 5;
 
@@ -46,6 +52,29 @@ class AccountCooldowns
                 'seconds' => $seconds,
             ]);
         }
+    }
+
+    /**
+     * Count a 5xx or timeout. Failures more than outage_breaker.window seconds apart don't add up.
+     */
+    public function recordOutageFailure(int $accountId, RefreshOutcome $outcome): void
+    {
+        $key = self::OUTAGE_KEY_PREFIX.$accountId;
+        $redis = $this->redis();
+        $failures = $redis->incr($key);
+        $redis->expire($key, config('fansapi.refresh.outage_breaker.window'));
+
+        if ($failures >= config('fansapi.refresh.outage_breaker.threshold')) {
+            $this->extend($accountId, config('fansapi.refresh.outage_breaker.cooldown'), $outcome);
+        }
+    }
+
+    /**
+     * The upstream answered with something other than a 5xx: the failures are no longer consecutive.
+     */
+    public function recordUpstreamResponse(int $accountId): void
+    {
+        $this->redis()->del(self::OUTAGE_KEY_PREFIX.$accountId);
     }
 
     public function remainingSeconds(int $accountId): int

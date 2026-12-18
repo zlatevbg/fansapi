@@ -34,6 +34,14 @@ return [
         // Account cooldown after 401/403 (bad credentials or stale signing rules).
         'auth_cooldown' => (int) env('REFRESH_AUTH_COOLDOWN', 300),
 
+        // Circuit breaker: after `threshold` 5xx/timeouts in a row (each within `window` s of the last),
+        // pause the account for `cooldown` s instead of letting every job burn its retries.
+        'outage_breaker' => [
+            'threshold' => (int) env('REFRESH_OUTAGE_THRESHOLD', 5),
+            'window' => 60,
+            'cooldown' => (int) env('REFRESH_OUTAGE_COOLDOWN', 30),
+        ],
+
         // Minimum width of the random window used to spread released jobs of one account.
         'release_spread_min' => 5,
 

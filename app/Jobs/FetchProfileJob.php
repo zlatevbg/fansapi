@@ -95,6 +95,7 @@ class FetchProfileJob implements ShouldQueue
 
         try {
             $refresh->execute($profile, $this->claimToken, $this->job?->uuid(), $this->attempts());
+            $cooldowns->recordUpstreamResponse($profile->account_id);
         } catch (UpstreamException $exception) {
             $this->handleUpstreamFailure($exception, $profile->account, $cooldowns);
         }
@@ -134,6 +135,12 @@ class FetchProfileJob implements ShouldQueue
 
     private function handleUpstreamFailure(UpstreamException $exception, Account $account, AccountCooldowns $cooldowns): void
     {
+        if ($exception->outcome === RefreshOutcome::ServerError || $exception->outcome === RefreshOutcome::Timeout) {
+            $cooldowns->recordOutageFailure($account->id, $exception->outcome);
+        } else {
+            $cooldowns->recordUpstreamResponse($account->id);
+        }
+
         switch ($exception->outcome) {
             case RefreshOutcome::RateLimited:
                 $cooldowns->extend($account->id, $exception->retryAfter ?? random_int(

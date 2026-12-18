@@ -320,3 +320,56 @@ it('stores newer data but leaves scheduling to the new owner when its claim is t
         ->and($this->profile->claim_token)->toBe($newOwner->claimToken)
         ->and($this->profile->next_refresh_at->equalTo($originalNextRefreshAt))->toBeTrue();
 });
+
+/**
+ * Refresh $count other profiles of the same account once each, swallowing the rethrown 5xx/timeout.
+ */
+function refreshOtherProfiles(Profile $profile, int $count): void
+{
+    foreach (Profile::factory()->for($profile->account)->count($count)->create() as $other) {
+        try {
+            runJob(claimRefresh($other));
+        } catch (UpstreamException) {
+            // A 5xx or timeout: the worker would retry it.
+        }
+    }
+}
+
+it('pauses the account once its upstream fails threshold times in a row', function () {
+    $threshold = config('fansapi.refresh.outage_breaker.threshold');
+    Http::fake(['*' => Http::sequence()
+        ->pushStatus(500)->pushStatus(500)->pushStatus(500)->pushStatus(500)
+        ->pushFailedConnection()]);
+    $cooldowns = app(AccountCooldowns::class);
+
+    refreshOtherProfiles($this->profile, $threshold - 1);
+    expect($cooldowns->remainingSeconds($this->profile->account_id))->toBe(0);
+
+    refreshOtherProfiles($this->profile, 1);
+    expect($cooldowns->reason($this->profile->account_id))->toBe(RefreshOutcome::Timeout)
+        ->and($cooldowns->remainingSeconds($this->profile->account_id))
+        ->toBeBetween(config('fansapi.refresh.outage_breaker.cooldown') - 1, config('fansapi.refresh.outage_breaker.cooldown'));
+});
+
+it('starts counting again after any upstream answer that is not a 5xx', function (Closure $answer) {
+    $threshold = config('fansapi.refresh.outage_breaker.threshold');
+    Http::fake(['*' => Http::sequence()
+        ->pushStatus(500)->pushStatus(500)->pushStatus(500)->pushStatus(500)
+        ->pushResponse($answer())
+        ->pushStatus(500)->pushStatus(500)->pushStatus(500)->pushStatus(500)]);
+
+    refreshOtherProfiles($this->profile, 2 * ($threshold - 1) + 1);
+
+    expect(app(AccountCooldowns::class)->remainingSeconds($this->profile->account_id))->toBe(0);
+})->with([
+    'a valid profile' => fn () => fn () => Http::response(['revision' => 1, 'likes' => 5, 'username' => 'x']),
+    'a 404' => fn () => fn () => Http::response('', 404),
+]);
+
+it('does not count another account\'s failures', function () {
+    Http::fake(['*' => Http::response('', 500)]);
+
+    refreshOtherProfiles(Profile::factory()->create(), config('fansapi.refresh.outage_breaker.threshold'));
+
+    expect(app(AccountCooldowns::class)->remainingSeconds($this->profile->account_id))->toBe(0);
+});

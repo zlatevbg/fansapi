@@ -2,15 +2,32 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexProfileRequest;
 use App\Models\Profile;
+use App\ViewModels\DashboardViewModel;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function index(): View
+    public function index(IndexProfileRequest $request, DashboardViewModel $dashboard): View
     {
+        $accounts = $dashboard->accounts();
+
         return view('profiles.index', [
-            'profiles' => Profile::with('account')->orderBy('username')->paginate(50),
+            'accounts' => $accounts,
+            'scenarios' => $dashboard->scenarios($accounts),
+            'queueSizes' => $dashboard->queueSizes(),
+            'profiles' => $dashboard->profiles($request->search()),
+            'search' => $request->search(),
+            'windowMinutes' => DashboardViewModel::METRICS_WINDOW_MINUTES,
+        ]);
+    }
+
+    public function show(Profile $profile): View
+    {
+        return view('profiles.show', [
+            'profile' => $profile->load('account'),
+            'attempts' => $profile->refreshAttempts()->latest('id')->limit(20)->get(),
         ]);
     }
 }

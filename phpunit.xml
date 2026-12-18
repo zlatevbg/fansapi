@@ -29,6 +29,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="REDIS_DB" value="14"/>
+        <env name="SCOUT_DRIVER" value="database"/>
         <env name="LOG_STACK" value="null"/>
         <env name="REFRESH_LOG_STREAM" value="php://memory"/>
         <env name="FAKE_UPSTREAM_URL" value="http://fake-upstream.test"/>
